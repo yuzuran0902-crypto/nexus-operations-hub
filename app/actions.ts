@@ -82,6 +82,13 @@ export async function syncMeetingToGoogle(form: FormData) {
   revalidatePath("/");
 }
 
+export async function cancelMeeting(form: FormData) {
+  const id = Number(value(form, "id"));
+  if (!id) throw new Error("1on1予定が見つかりません");
+  await getDb().update(meetings).set({ status: "キャンセル" }).where(eq(meetings.id, id));
+  revalidatePath("/");
+}
+
 export async function addAction(form: FormData) {
   const memberId = Number(value(form, "memberId"));
   const content = value(form, "content");

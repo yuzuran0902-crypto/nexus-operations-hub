@@ -8,11 +8,13 @@ export function SubmitFeedback({
   pendingLabel = "保存中…",
   successLabel = "保存しました",
   className,
+  confirmMessage,
 }: {
   children: React.ReactNode;
   pendingLabel?: string;
   successLabel?: string;
   className?: string;
+  confirmMessage?: string;
 }) {
   const { pending } = useFormStatus();
   const submitted = useRef(false);
@@ -43,7 +45,15 @@ export function SubmitFeedback({
 
   return (
     <>
-      <button type="submit" className={className} disabled={pending} aria-busy={pending}>
+      <button
+        type="submit"
+        className={className}
+        disabled={pending}
+        aria-busy={pending}
+        onClick={(event) => {
+          if (confirmMessage && !window.confirm(confirmMessage)) event.preventDefault();
+        }}
+      >
         {pending && <span className="button-spinner" aria-hidden="true" />}
         {pending ? pendingLabel : children}
       </button>

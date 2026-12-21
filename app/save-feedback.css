@@ -27,6 +27,16 @@ button:disabled {
   animation: toast-in 0.2s ease-out;
 }
 
+.danger-button {
+  background: #fff;
+  color: #b44732;
+  border: 1px solid #e4b6ac;
+}
+
+.danger-button:hover {
+  background: #fce8e3;
+}
+
 @keyframes button-spin {
   to { transform: rotate(360deg); }
 }
