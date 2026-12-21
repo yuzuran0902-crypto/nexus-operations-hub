@@ -5,7 +5,7 @@ import { useEffect } from "react";
 const RELOAD_MARKER = "nexus-deployment-reload";
 
 function shouldReload(message: string) {
-  return /Failed to find Server Action|older or newer deployment|ChunkLoadError|Loading chunk .* failed/i.test(message);
+  return /Failed to find Server Action|server reference not found|older or newer deployment|ChunkLoadError|Loading chunk .* failed/i.test(message);
 }
 
 function reloadOnce() {
