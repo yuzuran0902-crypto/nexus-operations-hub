@@ -45,10 +45,18 @@
   font-weight: 750;
 }
 
-.event.project-event {
+.event.project-event,
+.meeting-legend .project-event {
   color: #326ea9;
   background: #e6eff9;
   border-color: #4d83bc;
+}
+
+.event.na-event,
+.meeting-legend .na-event {
+  color: #6d4aa1;
+  background: #f0e9fa;
+  border-color: #9b79c8;
 }
 
 .month-nav {
@@ -107,9 +115,92 @@
 .event.meeting-regular,
 .meeting-legend .meeting-regular,
 .meeting-type.meeting-regular {
-  color: #255f9c;
-  background: #e7f0fb;
-  border-color: #6f9bc9;
+  color: #59645f;
+  background: #eef1ef;
+  border-color: #9ea8a3;
+}
+
+.scope-switch,
+.subtabs,
+.calendar-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.scope-switch,
+.calendar-filters {
+  padding: 4px;
+  border-radius: 11px;
+  background: #e9efec;
+}
+
+.scope-switch a,
+.calendar-filters a,
+.subtabs a,
+.subtabs span {
+  padding: 9px 13px;
+  border-radius: 8px;
+  color: #5d6c66;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.scope-switch a.active,
+.calendar-filters a.active {
+  color: #176c5a;
+  background: white;
+  box-shadow: 0 2px 8px #1c3c3215;
+}
+
+.calendar-filters {
+  margin-bottom: 14px;
+}
+
+.calendar-filters a:not(.active) {
+  opacity: .55;
+  text-decoration: line-through;
+}
+
+.subtabs {
+  margin-bottom: 24px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #dce5e1;
+}
+
+.subtabs a.active {
+  color: white;
+  background: #176c5a;
+}
+
+.subtabs span[aria-disabled="true"] {
+  color: #8b9691;
+  background: #eef1ef;
+}
+
+.member-settings-filter {
+  grid-template-columns: 1fr 170px 180px auto;
+}
+
+.section-spaced {
+  margin-top: 28px;
+}
+
+.empty-state {
+  margin: 0;
+  padding: 22px 4px;
+  color: #75827d;
+  text-align: center;
+}
+
+.profile-summary p {
+  margin-top: 16px;
+}
+
+.profile-summary strong {
+  display: block;
+  margin-bottom: 4px;
+  color: #33443e;
 }
 
 .event.meeting-simple,
@@ -129,15 +220,15 @@
 }
 
 @media (max-width: 680px) {
-  .sidebar nav a:nth-child(4) {
-    display: none;
-  }
-
-  .sidebar nav a:nth-child(5) {
+  .sidebar nav a:nth-child(n) {
     display: flex;
   }
 
   .filter-bar.member-filter {
+    grid-template-columns: 1fr;
+  }
+
+  .member-settings-filter {
     grid-template-columns: 1fr;
   }
 
@@ -170,5 +261,26 @@
 
   .meeting-legend {
     display: grid;
+  }
+
+  .scope-switch,
+  .calendar-filters {
+    width: 100%;
+  }
+
+  .scope-switch a,
+  .calendar-filters a {
+    flex: 1;
+    text-align: center;
+  }
+
+  .subtabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .subtabs a,
+  .subtabs span {
+    white-space: nowrap;
   }
 }
