@@ -116,8 +116,27 @@ export async function requireNexusSession() {
 
 export async function clearNexusSession() {
   const cookieStore = await cookies();
-  cookieStore.delete(COOKIE_NAME);
-  cookieStore.delete(FIRST_PARTY_COOKIE_NAME);
+  const expired = new Date(0);
+
+  // Cookie削除時も作成時と同じ属性を指定する。特にPartitioned Cookieは
+  // 属性なしのdeleteではSafariのホーム画面・iframe表示に残ることがある。
+  cookieStore.set(COOKIE_NAME, "", {
+    httpOnly: true,
+    secure: true,
+    sameSite: "none",
+    partitioned: true,
+    path: "/",
+    maxAge: 0,
+    expires: expired,
+  });
+  cookieStore.set(FIRST_PARTY_COOKIE_NAME, "", {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+    expires: expired,
+  });
 }
 
 export function safeReturnTo(value: string) {
