@@ -1,0 +1,21 @@
+{
+  "name": "NEXUS Operations Hub",
+  "short_name": "NEXUS",
+  "description": "NEXUS運営専用の1on1・企画管理アプリ",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f9f7",
+  "theme_color": "#112b26",
+  "icons": [
+    {
+      "src": "/app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

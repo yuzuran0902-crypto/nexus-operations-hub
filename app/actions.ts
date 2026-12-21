@@ -18,6 +18,7 @@ export async function addMember(form: FormData) {
     name,
     discordId: value(form, "discordId"),
     accountId: value(form, "accountId") || null,
+    avatarEmoji: value(form, "avatarEmoji"),
     role: category,
     team: category === "準運営" ? "運営" : "研修",
     owner: value(form, "owner") || "未割当",
@@ -165,7 +166,8 @@ export async function updateMember(form: FormData) {
   if (!id) throw new Error("メンバーが見つかりません");
   const category = value(form, "category") || "研修生";
   await getDb().update(members).set({
-    name: value(form, "name"), discordId: value(form, "discordId"), accountId: value(form, "accountId") || null, category,
+    name: value(form, "name"), discordId: value(form, "discordId"), accountId: value(form, "accountId") || null,
+    avatarEmoji: value(form, "avatarEmoji"), category,
     role: category, team: category === "準運営" ? "運営" : "研修",
     owner: value(form, "owner") || "未割当", status: value(form, "status") || "活動中",
     followStatus: value(form, "followStatus") || "定期的な1on1は不要",

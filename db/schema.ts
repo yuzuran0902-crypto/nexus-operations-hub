@@ -5,6 +5,7 @@ export const members = sqliteTable("members", {
   name: text("name").notNull(),
   discordId: text("discord_id"),
   accountId: text("account_id"),
+  avatarEmoji: text("avatar_emoji").notNull().default(""),
   role: text("role").notNull(),
   team: text("team").notNull(),
   owner: text("owner").notNull(),

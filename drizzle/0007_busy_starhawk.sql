@@ -1,0 +1,1 @@
+ALTER TABLE `members` ADD `avatar_emoji` text DEFAULT '' NOT NULL;

@@ -4,6 +4,123 @@
 
 .error-recovery{min-height:100vh;display:grid;place-items:center;padding:24px;background:#f3f6f4}.error-recovery section{width:min(520px,100%);background:#fff;border:1px solid #dce5e1;border-radius:18px;padding:30px;box-shadow:0 16px 50px #173c3114}.error-recovery h1{margin:0 0 10px;font-size:24px}.error-recovery p{margin:0 0 22px;color:#62716b;line-height:1.7}.error-recovery section>div{display:flex;gap:10px;flex-wrap:wrap}.error-recovery .secondary{background:#fff;color:#176c5b;border:1px solid #b9d2ca}
 
+.brand-mark {
+  display: block;
+  object-fit: cover;
+  padding: 0;
+  background: #000;
+  box-shadow: 0 4px 14px #0003;
+}
+
+.mobile-logout {
+  display: none;
+}
+
+.field small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.modal summary,
+button {
+  min-width: 0;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.modal summary svg,
+button svg {
+  flex: none;
+}
+
+.check-field {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+}
+
+.check-field input {
+  margin: 0;
+}
+
+.check-field small {
+  grid-column: 3;
+}
+
+.schedule-row {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.schedule-main,
+.schedule-person > div {
+  min-width: 0;
+}
+
+.schedule-person,
+.schedule-meta,
+.schedule-actions,
+.meeting-links,
+.calendar-icon-link,
+.calendar-icon-button {
+  display: flex;
+  align-items: center;
+}
+
+.schedule-person,
+.schedule-meta,
+.schedule-actions {
+  gap: 9px;
+}
+
+.schedule-meta {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.schedule-actions {
+  grid-column: 2 / -1;
+  justify-content: flex-end;
+}
+
+.schedule-main h3,
+.schedule-main p {
+  margin: 0;
+}
+
+.schedule-main p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.meeting-links {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.calendar-icon-link,
+.calendar-icon-button {
+  gap: 7px;
+}
+
+.calendar-icon-link svg,
+.calendar-icon-button svg {
+  flex: none;
+}
+
+.note-text {
+  grid-column: 2 / -1;
+  width: auto;
+  margin: -3px 0 0;
+  overflow-wrap: anywhere;
+}
+
 .calendar-switch {
   display: flex;
   gap: 4px;
@@ -272,6 +389,126 @@
 }
 
 @media (max-width: 680px) {
+  .sidebar {
+    overflow: hidden;
+  }
+
+  .sidebar nav {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    width: 100%;
+    min-width: 0;
+  }
+
+  .sidebar nav a {
+    min-width: 0;
+    padding: 9px 4px;
+  }
+
+  .top-actions {
+    gap: 8px;
+  }
+
+  .mobile-logout {
+    display: block;
+  }
+
+  .mobile-logout button {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    color: #176554;
+    background: #edf5f2;
+    border: 1px solid #d4e5df;
+    border-radius: 50%;
+  }
+
+  .page-intro {
+    flex-direction: column;
+    width: 100%;
+    gap: 16px;
+  }
+
+  .page-intro > * {
+    width: 100%;
+  }
+
+  .calendar-controls .modal,
+  .calendar-controls .modal summary {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  .list-panel {
+    padding: 4px 14px;
+  }
+
+  .schedule-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px 0;
+  }
+
+  .schedule-main {
+    min-width: 0;
+  }
+
+  .schedule-person {
+    align-items: flex-start;
+  }
+
+  .schedule-meta,
+  .schedule-actions,
+  .note-text {
+    grid-column: 1 / -1;
+  }
+
+  .schedule-meta {
+    justify-content: flex-start;
+  }
+
+  .schedule-actions {
+    justify-content: space-between;
+  }
+
+  .calendar-icon-button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 12px;
+  }
+
+  .calendar-button-label,
+  .calendar-icon-link span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .calendar-icon-link {
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    margin-right: 0;
+    border: 1px solid #d7e4df;
+    border-radius: 9px;
+    background: #fff;
+  }
+
+  .cancel-meeting-form .danger-button {
+    min-height: 44px;
+  }
+
+  .detail-title {
+    flex-wrap: wrap;
+  }
+
   .project-filter {
     grid-template-columns: 1fr;
   }

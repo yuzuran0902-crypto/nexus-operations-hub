@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return <main className="login-page">
     <section className="login-card">
-      <div className="login-mark">N</div>
+      <img className="login-mark" src="/app-icon-192.png" alt="NEXUS"/>
       <h1>NEXUS Operations Hub</h1>
       <p>自分の名前を選び、合言葉をカタカナで入力してください。</p>
       {params.error === "1" && <p className="login-error" role="alert">名前または合言葉が違います。入力内容を確認してください。</p>}
