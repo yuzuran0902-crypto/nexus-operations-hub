@@ -24,6 +24,7 @@ export const meetings = sqliteTable("meetings", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   memberId: integer("member_id").notNull().references(() => members.id),
   owner: text("owner").notNull(),
+  meetingType: text("meeting_type").notNull().default("定例"),
   scheduledAt: text("scheduled_at").notNull(),
   status: text("status").notNull().default("未実施"),
   completedAt: text("completed_at"),
