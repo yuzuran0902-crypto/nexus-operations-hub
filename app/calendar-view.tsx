@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Plus } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import { followTasks, meetings, members, projects } from "@/db/schema";
 import { GoogleCalendarIcon } from "@/components/google-calendar-icon";
 import { SubmitFeedback } from "@/components/submit-feedback";
@@ -36,7 +36,7 @@ function Select({ label, name, values, defaultValue }: { label: string; name: st
 }
 
 function FormBox({ label, action, children }: { label: string; action: string | ((form: FormData) => Promise<void>); children: ReactNode }) {
-  return <details className="modal calendar-add-modal"><summary><Plus size={17}/>{label}</summary><form action={action} method={typeof action === "string" ? "post" : undefined}><h3>＋{label}</h3>{children}<div className="modal-actions"><a href="">戻る</a><SubmitFeedback>保存する</SubmitFeedback></div></form></details>;
+  return <details className="modal calendar-add-modal"><summary><Plus size={17}/>{label}</summary><form action={action} method={typeof action === "string" ? "post" : undefined}><div className="modal-form-head"><a className="back-arrow" href="" aria-label="戻る" title="戻る"><ArrowLeft size={19}/></a><h3>＋{label}</h3></div>{children}<div className="modal-actions"><a className="back-arrow" href="" aria-label="戻る" title="戻る"><ArrowLeft size={19}/></a><SubmitFeedback>保存する</SubmitFeedback></div></form></details>;
 }
 
 function GoogleSyncOption({ connected, meet = false }: { connected: boolean; meet?: boolean }) {
@@ -71,41 +71,42 @@ export function CalendarView({ meetings: meetingRows, tasks, projects: projectRo
   return <section className="calendar-page">
     <div className="month-nav">
       <a className={offset <= -2 ? "disabled" : ""} aria-disabled={offset <= -2} href={offset <= -2 ? undefined : monthHref(moveMonth(monthKey, -1))}>‹ 前の月</a>
-      <a className={monthKey === currentMonth ? "current disabled" : "current"} aria-disabled={monthKey === currentMonth} href={monthKey === currentMonth ? undefined : monthHref(currentMonth)}>今月</a>
+      <a className={monthKey === currentMonth ? "current disabled" : "current"} aria-disabled={monthKey === currentMonth} href={monthKey === currentMonth ? undefined : monthHref(currentMonth)}>{year}年{month}月</a>
       <a className={offset >= 2 ? "disabled" : ""} aria-disabled={offset >= 2} href={offset >= 2 ? undefined : monthHref(moveMonth(monthKey, 1))}>次の月 ›</a>
-    </div>
-
-    <div className="calendar-toolbar" id="calendar-actions">
-      <div className="calendar-month-title"><h2>{year}年{month}月</h2>{selectedDay && <span>{month}/{selectedDay}</span>}</div>
-      <div className="calendar-controls">
-        <FormBox label="1on1" action="/api/meetings">
-          <label className="field"><span>対象メンバー</span><select name="memberId">{traineeMembers.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
-          <Select label="種類" name="meetingType" values={meetingTypes} defaultValue="定例"/>
-          <Field label="担当準運営" name="owner" required defaultValue={ownerName}/>
-          <Field label="予定日時" name="scheduledAt" type="datetime-local" required defaultValue={selectedDate ? `${selectedDate}T19:00` : ""}/>
-          <Area label="メモ" name="note"/>
-          <GoogleSyncOption connected={googleConnected} meet/>
-        </FormBox>
-        <FormBox label="イベント" action={addProject}>
-          <Field label="イベント名" name="name" required/>
-          <label className="field"><span>主担当研修生</span><select name="leadMemberId">{traineeMembers.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
-          <Select label="Googleカレンダーでの表示" name="eventAudience" values={eventAudiences} defaultValue="主担当メンバー"/>
-          <Select label="イベント区分" name="eventType" values={eventTypes} defaultValue="内部イベント"/>
-          <Field label="担当準運営" name="operator" defaultValue={ownerName}/>
-          <Field label="開催日" name="targetAt" type="date" required defaultValue={selectedDate}/>
-          <Area label="概要" name="summary"/>
-          <input type="hidden" name="status" value="企画中"/>
-          <GoogleSyncOption connected={googleConnected}/>
-        </FormBox>
-      </div>
     </div>
 
     <div className="calendar-filters" aria-label="カレンダーの表示切り替え">
       <a className={showMeetings ? "active meetings" : "meetings"} href={filterHref(!showMeetings, showEvents)}>1on1</a>
       <a className={showEvents ? "active projects" : "projects"} href={filterHref(showMeetings, !showEvents)}>イベント</a>
     </div>
-    <div className="meeting-legend" aria-label="表示色">
-      <span className="meeting-regular">定例</span><span className="meeting-simple">簡単</span><span className="meeting-important">大事</span><span className="project-event">内部</span><span className="external-event">外部</span>
+    <div className="calendar-legend-actions" id="calendar-actions">
+      <div className="meeting-legend" aria-label="表示色">
+        <span className="meeting-regular">定例</span><span className="meeting-simple">簡単</span><span className="meeting-important">大事</span><span className="project-event">内部</span><span className="external-event">外部</span>
+      </div>
+      <div className="calendar-add-area">
+        {selectedDay && <span className="calendar-selected-date">{month}/{selectedDay}</span>}
+        <div className="calendar-controls">
+          <FormBox label="1on1" action="/api/meetings">
+            <label className="field"><span>対象メンバー</span><select name="memberId">{traineeMembers.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
+            <Select label="種類" name="meetingType" values={meetingTypes} defaultValue="定例"/>
+            <Field label="担当準運営" name="owner" required defaultValue={ownerName}/>
+            <Field label="予定日時" name="scheduledAt" type="datetime-local" required defaultValue={selectedDate ? `${selectedDate}T19:00` : ""}/>
+            <Area label="メモ" name="note"/>
+            <GoogleSyncOption connected={googleConnected} meet/>
+          </FormBox>
+          <FormBox label="イベント" action={addProject}>
+            <Field label="イベント名" name="name" required/>
+            <label className="field"><span>主担当研修生</span><select name="leadMemberId">{traineeMembers.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
+            <Select label="Googleカレンダーでの表示" name="eventAudience" values={eventAudiences} defaultValue="主担当メンバー"/>
+            <Select label="イベント区分" name="eventType" values={eventTypes} defaultValue="内部イベント"/>
+            <Field label="担当準運営" name="operator" defaultValue={ownerName}/>
+            <Field label="開催日" name="targetAt" type="date" required defaultValue={selectedDate}/>
+            <Area label="概要" name="summary"/>
+            <input type="hidden" name="status" value="企画中"/>
+            <GoogleSyncOption connected={googleConnected}/>
+          </FormBox>
+        </div>
+      </div>
     </div>
 
     <section className="calendar-grid">

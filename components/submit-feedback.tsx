@@ -9,12 +9,16 @@ export function SubmitFeedback({
   successLabel = "保存しました",
   className,
   confirmMessage,
+  ariaLabel,
+  title,
 }: {
   children: React.ReactNode;
   pendingLabel?: string;
   successLabel?: string;
   className?: string;
   confirmMessage?: string;
+  ariaLabel?: string;
+  title?: string;
 }) {
   const { pending } = useFormStatus();
   const submitted = useRef(false);
@@ -50,6 +54,8 @@ export function SubmitFeedback({
         className={className}
         disabled={pending}
         aria-busy={pending}
+        aria-label={ariaLabel}
+        title={title}
         onClick={(event) => {
           if (confirmMessage && !window.confirm(confirmMessage)) event.preventDefault();
         }}
