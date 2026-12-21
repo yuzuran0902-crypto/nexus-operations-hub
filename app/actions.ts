@@ -62,7 +62,7 @@ async function syncMeeting(id: number) {
       title: `【NEXUS 1on1】${row.member.name} × ${row.meeting.owner}`,
       description: `${row.meeting.meetingType}\n${row.meeting.note}`.trim(),
       start: row.meeting.scheduledAt,
-      createMeet: true,
+      createMeet: row.meeting.meetingType === "大事なmt",
       colorId: row.meeting.meetingType === "大事なmt" ? "11" : row.meeting.meetingType === "簡単なmt" ? "5" : "8",
     });
     await db.update(meetings).set({
