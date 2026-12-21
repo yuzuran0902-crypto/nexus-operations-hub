@@ -4,6 +4,10 @@ import { cookies } from "next/headers";
 const COOKIE_NAME = "nexus_session";
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 
+export const NEXUS_OPERATOR_NAMES = [
+  "奥歯", "血反吐", "ハム", "おべんじょ", "カタナ", "ティーバー", "ぼるで", "あかね", "ハスラー",
+] as const;
+
 function requiredSessionSecret() {
   if (!env.NEXUS_SESSION_SECRET) throw new Error("ログイン用の秘密鍵が未設定です");
   return env.NEXUS_SESSION_SECRET;
@@ -43,9 +47,31 @@ export function isAcceptedPassword(input: string) {
   return accepted.some((password) => constantTimeEqual(candidate, password));
 }
 
-export async function createNexusSession() {
+function encodeName(name: string) {
+  const bytes = new TextEncoder().encode(name);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+function decodeName(value: string) {
+  try {
+    const padded = value.replaceAll("-", "+").replaceAll("_", "/").padEnd(Math.ceil(value.length / 4) * 4, "=");
+    const binary = atob(padded);
+    return new TextDecoder().decode(Uint8Array.from(binary, (character) => character.charCodeAt(0)));
+  } catch {
+    return null;
+  }
+}
+
+export function isAcceptedOperatorName(name: string): name is typeof NEXUS_OPERATOR_NAMES[number] {
+  return NEXUS_OPERATOR_NAMES.includes(name as typeof NEXUS_OPERATOR_NAMES[number]);
+}
+
+export async function createNexusSession(name: string) {
+  if (!isAcceptedOperatorName(name)) throw new Error("準運営の名前を確認できませんでした");
   const expires = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
-  const payload = String(expires);
+  const payload = `${expires}.${encodeName(name)}`;
   const token = `${payload}.${await signature(payload)}`;
   (await cookies()).set(COOKIE_NAME, token, {
     httpOnly: true,
@@ -57,16 +83,25 @@ export async function createNexusSession() {
   });
 }
 
-export async function hasNexusSession() {
+export async function getNexusSessionName() {
   const token = (await cookies()).get(COOKIE_NAME)?.value;
-  if (!token) return false;
-  const [expires, tokenSignature] = token.split(".");
-  if (!expires || !tokenSignature || Number(expires) <= Math.floor(Date.now() / 1000)) return false;
-  return constantTimeEqual(tokenSignature, await signature(expires));
+  if (!token) return null;
+  const [expires, encodedName, tokenSignature] = token.split(".");
+  if (!expires || !encodedName || !tokenSignature || Number(expires) <= Math.floor(Date.now() / 1000)) return null;
+  const payload = `${expires}.${encodedName}`;
+  if (!constantTimeEqual(tokenSignature, await signature(payload))) return null;
+  const name = decodeName(encodedName);
+  return name && isAcceptedOperatorName(name) ? name : null;
+}
+
+export async function hasNexusSession() {
+  return Boolean(await getNexusSessionName());
 }
 
 export async function requireNexusSession() {
-  if (!await hasNexusSession()) throw new Error("ログインが必要です");
+  const name = await getNexusSessionName();
+  if (!name) throw new Error("ログインが必要です");
+  return name;
 }
 
 export async function clearNexusSession() {

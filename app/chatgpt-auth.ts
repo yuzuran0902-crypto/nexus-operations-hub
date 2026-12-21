@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { hasNexusSession, safeReturnTo } from "@/lib/nexus-auth";
+import { getNexusSessionName, safeReturnTo } from "@/lib/nexus-auth";
 
 export type ChatGPTUser = {
   userId: string;
@@ -43,10 +43,11 @@ export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
 export async function requireChatGPTUser(
   returnTo: string,
 ): Promise<ChatGPTUser> {
-  if (!await hasNexusSession()) redirect(`/login?returnTo=${encodeURIComponent(safeReturnTo(returnTo))}`);
+  const operatorName = await getNexusSessionName();
+  if (!operatorName) redirect(`/login?returnTo=${encodeURIComponent(safeReturnTo(returnTo))}`);
   return {
-    userId: "public-nexus-operator",
-    displayName: "準運営",
+    userId: `nexus-operator-${operatorName}`,
+    displayName: operatorName,
     email: "",
     fullName: null,
   };

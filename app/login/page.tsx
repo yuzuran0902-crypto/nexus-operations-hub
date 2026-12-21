@@ -1,4 +1,4 @@
-import { hasNexusSession, safeReturnTo } from "@/lib/nexus-auth";
+import { hasNexusSession, NEXUS_OPERATOR_NAMES, safeReturnTo } from "@/lib/nexus-auth";
 import { redirect } from "next/navigation";
 import { login } from "./actions";
 import "./style.css";
@@ -14,11 +14,16 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <section className="login-card">
       <div className="login-mark">N</div>
       <h1>NEXUS Operations Hub</h1>
-      <p>準運営用の運営管理アプリです。合言葉をカタカナで入力してください。</p>
-      {params.error === "1" && <p className="login-error" role="alert">合言葉が違います。ヒントを確認してください。</p>}
+      <p>自分の名前を選び、合言葉をカタカナで入力してください。</p>
+      {params.error === "1" && <p className="login-error" role="alert">名前または合言葉が違います。入力内容を確認してください。</p>}
       {params.logout === "1" && <p className="login-success">ログアウトしました。</p>}
       <form action={login}>
         <input type="hidden" name="returnTo" value={returnTo}/>
+        <label htmlFor="name">名前</label>
+        <select id="name" name="name" required defaultValue="">
+          <option value="" disabled>自分の名前を選択</option>
+          {NEXUS_OPERATOR_NAMES.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
         <label htmlFor="password">合言葉</label>
         <input id="password" name="password" type="text" lang="ja" inputMode="text" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="カタカナで入力" required autoFocus/>
         <button type="submit">ログイン</button>

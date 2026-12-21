@@ -178,6 +178,35 @@
   margin-bottom: 14px;
 }
 
+.project-filter {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) repeat(4, minmax(130px, .8fr)) auto auto;
+  gap: 9px;
+  margin-bottom: 18px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid #dce5e1;
+  border-radius: 14px;
+}
+
+.project-filter input,
+.project-filter select {
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid #dce3df;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.project-filter a {
+  display: grid;
+  place-items: center;
+  padding: 9px 12px;
+  color: #53665e;
+  font-size: 13px;
+  font-weight: 750;
+}
+
 .calendar-filters a:not(.active) {
   opacity: .55;
   text-decoration: line-through;
@@ -241,6 +270,10 @@
 }
 
 @media (max-width: 680px) {
+  .project-filter {
+    grid-template-columns: 1fr;
+  }
+
   .sidebar nav a:nth-child(n) {
     display: flex;
   }
