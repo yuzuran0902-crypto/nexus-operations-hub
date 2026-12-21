@@ -35,8 +35,8 @@ function Select({ label, name, values, defaultValue }: { label: string; name: st
   return <label className="field"><span>{label}</span><select name={name} defaultValue={defaultValue}>{values.map(value => <option key={value}>{value}</option>)}</select></label>;
 }
 
-function FormBox({ label, action, children }: { label: string; action: string | ((form: FormData) => Promise<void>); children: ReactNode }) {
-  return <details className="modal calendar-add-modal"><summary><Plus size={17}/>{label}</summary><form action={action} method={typeof action === "string" ? "post" : undefined}><div className="modal-form-head"><a className="back-arrow" href="" aria-label="戻る" title="戻る"><ArrowLeft size={19}/></a><h3>＋{label}</h3></div>{children}<div className="modal-actions"><a className="back-arrow" href="" aria-label="戻る" title="戻る"><ArrowLeft size={19}/></a><SubmitFeedback>保存する</SubmitFeedback></div></form></details>;
+function FormBox({ label, action, children, confirmMessage, confirmWhenChecked }: { label: string; action: string | ((form: FormData) => Promise<void>); children: ReactNode; confirmMessage?: string; confirmWhenChecked?: string }) {
+  return <details className="modal calendar-add-modal"><summary><Plus size={17}/>{label}</summary><form action={action} method={typeof action === "string" ? "post" : undefined}><div className="modal-form-head"><a className="back-arrow" href="" aria-label="戻る" title="戻る"><ArrowLeft size={19}/></a><h3>＋{label}</h3></div>{children}<div className="modal-actions"><a className="back-arrow" href="" aria-label="戻る" title="戻る"><ArrowLeft size={19}/></a><SubmitFeedback confirmMessage={confirmMessage} confirmWhenChecked={confirmWhenChecked}>保存する</SubmitFeedback></div></form></details>;
 }
 
 function GoogleSyncOption({ connected, meet = false }: { connected: boolean; meet?: boolean }) {
@@ -86,7 +86,7 @@ export function CalendarView({ meetings: meetingRows, tasks, projects: projectRo
       <div className="calendar-add-area">
         {selectedDay && <span className="calendar-selected-date">{month}/{selectedDay}</span>}
         <div className="calendar-controls">
-          <FormBox label="1on1" action="/api/meetings">
+          <FormBox label="1on1" action="/api/meetings" confirmMessage="この1on1をGoogleカレンダーにも追加しますか？" confirmWhenChecked="syncToGoogle">
             <label className="field"><span>対象メンバー</span><select name="memberId">{traineeMembers.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
             <Select label="種類" name="meetingType" values={meetingTypes} defaultValue="定例"/>
             <Field label="担当準運営" name="owner" required defaultValue={ownerName}/>
@@ -94,7 +94,7 @@ export function CalendarView({ meetings: meetingRows, tasks, projects: projectRo
             <Area label="メモ" name="note"/>
             <GoogleSyncOption connected={googleConnected} meet/>
           </FormBox>
-          <FormBox label="イベント" action={addProject}>
+          <FormBox label="イベント" action={addProject} confirmMessage="このイベントをGoogleカレンダーにも追加しますか？" confirmWhenChecked="syncToGoogle">
             <Field label="イベント名" name="name" required/>
             <label className="field"><span>主担当研修生</span><select name="leadMemberId">{traineeMembers.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
             <Select label="Googleカレンダーでの表示" name="eventAudience" values={eventAudiences} defaultValue="主担当メンバー"/>

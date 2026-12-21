@@ -188,3 +188,15 @@ export async function updateGoogleCalendarEvent(eventId: string, input: GoogleEv
   if (!response.ok) throw new Error(event.error?.message || "Googleカレンダーの更新に失敗しました");
   return event;
 }
+
+export async function deleteGoogleCalendarEvent(eventId: string) {
+  const params = new URLSearchParams({ sendUpdates: "none" });
+  const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?${params}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${await accessToken()}` },
+  });
+  if (!response.ok && response.status !== 404 && response.status !== 410) {
+    const error = await response.json<{ error?: { message?: string } }>().catch(() => null);
+    throw new Error(error?.error?.message || "Googleカレンダーの予定削除に失敗しました");
+  }
+}

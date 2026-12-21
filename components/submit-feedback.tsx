@@ -9,6 +9,7 @@ export function SubmitFeedback({
   successLabel = "保存しました",
   className,
   confirmMessage,
+  confirmWhenChecked,
   ariaLabel,
   title,
 }: {
@@ -17,6 +18,7 @@ export function SubmitFeedback({
   successLabel?: string;
   className?: string;
   confirmMessage?: string;
+  confirmWhenChecked?: string;
   ariaLabel?: string;
   title?: string;
 }) {
@@ -57,7 +59,11 @@ export function SubmitFeedback({
         aria-label={ariaLabel}
         title={title}
         onClick={(event) => {
-          if (confirmMessage && !window.confirm(confirmMessage)) event.preventDefault();
+          const checkedField = confirmWhenChecked
+            ? event.currentTarget.form?.elements.namedItem(confirmWhenChecked)
+            : null;
+          const shouldConfirm = !confirmWhenChecked || (checkedField instanceof HTMLInputElement && checkedField.checked);
+          if (confirmMessage && shouldConfirm && !window.confirm(confirmMessage)) event.preventDefault();
         }}
       >
         {pending && <span className="button-spinner" aria-hidden="true" />}
