@@ -19,6 +19,16 @@ export function SubmitFeedback({
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
+    const completedMessage = window.sessionStorage.getItem("nexus-save-complete");
+    if (completedMessage) {
+      window.sessionStorage.removeItem("nexus-save-complete");
+      setSaved(true);
+      const timer = window.setTimeout(() => setSaved(false), 3200);
+      return () => window.clearTimeout(timer);
+    }
+  }, []);
+
+  useEffect(() => {
     if (pending) {
       submitted.current = true;
       setSaved(false);
@@ -27,10 +37,9 @@ export function SubmitFeedback({
 
     if (!submitted.current) return;
     submitted.current = false;
-    setSaved(true);
-    const timer = window.setTimeout(() => setSaved(false), 3200);
-    return () => window.clearTimeout(timer);
-  }, [pending]);
+    window.sessionStorage.setItem("nexus-save-complete", successLabel);
+    window.location.reload();
+  }, [pending, successLabel]);
 
   return (
     <>
