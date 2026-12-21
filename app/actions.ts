@@ -34,14 +34,14 @@ export async function addMember(form: FormData) {
 }
 
 export async function addMeeting(form: FormData) {
-  await requireNexusSession();
+  const operatorName = await requireNexusSession();
   const memberId = Number(value(form, "memberId"));
   const scheduledAt = value(form, "scheduledAt");
   if (!memberId || !scheduledAt) throw new Error("メンバーと日時は必須です");
   const db = getDb();
   const [created] = await db.insert(meetings).values({
     memberId,
-    owner: value(form, "owner"),
+    owner: value(form, "owner") || operatorName,
     meetingType: value(form, "meetingType") || "定例",
     scheduledAt,
     note: value(form, "note"),
@@ -166,12 +166,12 @@ export async function updateMember(form: FormData) {
 }
 
 export async function addFollowTask(form: FormData) {
-  await requireNexusSession();
+  const operatorName = await requireNexusSession();
   const memberId = Number(value(form, "memberId"));
   const content = value(form, "content");
   if (!memberId || !content) throw new Error("対象メンバーと対応内容は必須です");
   await getDb().insert(followTasks).values({
-    memberId, operator: value(form, "operator") || "未割当", content,
+    memberId, operator: value(form, "operator") || operatorName, content,
     scheduledAt: value(form, "scheduledAt") || null, kind: value(form, "kind") || "通常フォロー",
     status: value(form, "status") || "未対応", projectId: Number(value(form, "projectId")) || null,
     memo: value(form, "memo"), createdAt: new Date().toISOString(),
@@ -187,14 +187,14 @@ export async function updateFollowTask(form: FormData) {
 }
 
 export async function addProject(form: FormData) {
-  await requireNexusSession();
+  const operatorName = await requireNexusSession();
   const leadMemberId = Number(value(form, "leadMemberId"));
   const name = value(form, "name");
   if (!leadMemberId || !name) throw new Error("企画名と主担当は必須です");
   const now = new Date().toISOString();
   const db = getDb();
   const [created] = await db.insert(projects).values({
-    name, summary: value(form, "summary"), leadMemberId, operator: value(form, "operator") || "未割当",
+    name, summary: value(form, "summary"), leadMemberId, operator: value(form, "operator") || operatorName,
     eventAudience: value(form, "eventAudience") || "主担当メンバー",
     eventType: value(form, "eventType") || "内部イベント",
     status: value(form, "status") || "アイデア", progress: value(form, "progress"), nextStep: value(form, "nextStep"),
