@@ -48,7 +48,13 @@ export async function addMeeting(form: FormData) {
     createdAt: new Date().toISOString(),
   }).returning({ id: meetings.id });
   await db.update(members).set({ nextMeetingAt: scheduledAt.slice(0, 10) }).where(eq(members.id, memberId));
-  if (form.get("syncToGoogle") === "on") await syncMeeting(created.id);
+  if (form.get("syncToGoogle") === "on") {
+    try {
+      await syncMeeting(created.id);
+    } catch {
+      // 1on1本体は保存済み。Google側だけ失敗した場合は一覧から再試行できる。
+    }
+  }
   revalidatePath("/");
 }
 
@@ -82,7 +88,11 @@ export async function syncMeetingToGoogle(form: FormData) {
   await requireNexusSession();
   const id = Number(value(form, "id"));
   if (!id) throw new Error("1on1予定が見つかりません");
-  await syncMeeting(id);
+  try {
+    await syncMeeting(id);
+  } catch {
+    // 同期状態は「同期エラー」に更新済み。画面を壊さず再試行できるようにする。
+  }
   revalidatePath("/");
 }
 

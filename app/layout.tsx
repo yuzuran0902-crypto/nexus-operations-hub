@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DeploymentRecovery } from "@/components/deployment-recovery";
 import "./globals.css";
 import "./overrides.css";
 
@@ -18,7 +19,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ja">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased"><DeploymentRecovery/>{children}</body>
     </html>
   );
 }
