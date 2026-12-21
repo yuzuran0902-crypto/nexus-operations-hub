@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { DeploymentRecovery } from "@/components/deployment-recovery";
 import "./globals.css";
 import "./overrides.css";
+import "./save-feedback.css";
 
 export const metadata: Metadata = {
   title: "NEXUS Operations Hub",

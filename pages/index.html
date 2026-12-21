@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>NEXUS Operations Hub</title>
     <meta name="description" content="NEXUS準運営用の運営管理アプリ" />
+    <meta name="theme-color" content="#112b26" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="NEXUS" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" href="./app-icon-192.png" />
     <link rel="apple-touch-icon" href="./app-icon-192.png" />
     <style>
@@ -14,9 +19,14 @@
     </style>
   </head>
   <body>
+    <script>
+      const appUrl = "https://nexus-operations-hub.laborobo.chatgpt.site/?release=22&source=homescreen";
+      const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      if (standalone) window.location.replace(appUrl);
+    </script>
     <iframe
       title="NEXUS Operations Hub"
-      src="https://nexus-operations-hub.laborobo.chatgpt.site/?release=21"
+      src="https://nexus-operations-hub.laborobo.chatgpt.site/?release=22"
       allow="clipboard-read; clipboard-write"
     ></iframe>
   </body>

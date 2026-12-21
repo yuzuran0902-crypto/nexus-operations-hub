@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { cookies } from "next/headers";
 
 const COOKIE_NAME = "nexus_session";
+const FIRST_PARTY_COOKIE_NAME = "nexus_session_first_party";
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 
 export const NEXUS_OPERATOR_NAMES = [
@@ -73,7 +74,8 @@ export async function createNexusSession(name: string) {
   const expires = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
   const payload = `${expires}.${encodeName(name)}`;
   const token = `${payload}.${await signature(payload)}`;
-  (await cookies()).set(COOKIE_NAME, token, {
+  const cookieStore = await cookies();
+  cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,
     secure: true,
     sameSite: "none",
@@ -81,10 +83,18 @@ export async function createNexusSession(name: string) {
     path: "/",
     maxAge: SESSION_SECONDS,
   });
+  cookieStore.set(FIRST_PARTY_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: SESSION_SECONDS,
+  });
 }
 
 export async function getNexusSessionName() {
-  const token = (await cookies()).get(COOKIE_NAME)?.value;
+  const cookieStore = await cookies();
+  const token = cookieStore.get(FIRST_PARTY_COOKIE_NAME)?.value ?? cookieStore.get(COOKIE_NAME)?.value;
   if (!token) return null;
   const [expires, encodedName, tokenSignature] = token.split(".");
   if (!expires || !encodedName || !tokenSignature || Number(expires) <= Math.floor(Date.now() / 1000)) return null;
@@ -105,7 +115,9 @@ export async function requireNexusSession() {
 }
 
 export async function clearNexusSession() {
-  (await cookies()).delete(COOKIE_NAME);
+  const cookieStore = await cookies();
+  cookieStore.delete(COOKIE_NAME);
+  cookieStore.delete(FIRST_PARTY_COOKIE_NAME);
 }
 
 export function safeReturnTo(value: string) {

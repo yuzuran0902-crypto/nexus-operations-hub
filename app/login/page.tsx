@@ -1,6 +1,5 @@
 import { hasNexusSession, NEXUS_OPERATOR_NAMES, safeReturnTo } from "@/lib/nexus-auth";
 import { redirect } from "next/navigation";
-import { login } from "./actions";
 import "./style.css";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <p>自分の名前を選び、合言葉をカタカナで入力してください。</p>
       {params.error === "1" && <p className="login-error" role="alert">名前または合言葉が違います。入力内容を確認してください。</p>}
       {params.logout === "1" && <p className="login-success">ログアウトしました。</p>}
-      <form action={login}>
+      <form action="/api/login" method="post">
         <input type="hidden" name="returnTo" value={returnTo}/>
         <label htmlFor="name">名前</label>
         <select id="name" name="name" required defaultValue="">

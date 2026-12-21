@@ -37,6 +37,96 @@ button:disabled {
   background: #fce8e3;
 }
 
+.save-result-banner,
+.deployment-recovered {
+  position: fixed;
+  left: 50%;
+  top: 18px;
+  z-index: 110;
+  width: min(560px, calc(100% - 32px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 18px;
+  color: #fff;
+  background: #143d34;
+  border-radius: 14px;
+  box-shadow: 0 16px 45px #10251f4d;
+  animation: toast-in 0.2s ease-out;
+}
+
+.save-result-banner.error {
+  background: #9f3f2e;
+}
+
+.save-result-banner div,
+.deployment-recovered {
+  line-height: 1.5;
+}
+
+.save-result-banner strong,
+.save-result-banner span,
+.deployment-recovered strong,
+.deployment-recovered span {
+  display: block;
+}
+
+.save-result-banner span,
+.deployment-recovered span {
+  margin-top: 3px;
+  font-size: 13px;
+  opacity: .9;
+}
+
+.save-result-banner button {
+  flex: none;
+  padding: 8px 11px;
+  color: inherit;
+  background: #ffffff24;
+  border: 1px solid #ffffff55;
+}
+
+.deployment-recovery-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #10251fd9;
+  backdrop-filter: blur(6px);
+}
+
+.deployment-recovery-overlay section {
+  width: min(520px, 100%);
+  padding: 28px;
+  color: #17352d;
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 24px 80px #0005;
+}
+
+.deployment-recovery-overlay strong {
+  font-size: 21px;
+}
+
+.deployment-recovery-overlay p {
+  margin: 10px 0 0;
+  color: #5c6d66;
+  line-height: 1.75;
+}
+
+@media (max-width: 680px) {
+  .save-result-banner,
+  .deployment-recovered {
+    top: 10px;
+    align-items: flex-start;
+    padding: 14px;
+  }
+}
+
 @keyframes button-spin {
   to { transform: rotate(360deg); }
 }
