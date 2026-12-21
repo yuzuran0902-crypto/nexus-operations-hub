@@ -10,13 +10,16 @@ const value = (form: FormData, key: string) => String(form.get(key) ?? "").trim(
 export async function addMember(form: FormData) {
   const name = value(form, "name");
   if (!name) throw new Error("名前は必須です");
+  const category = value(form, "category") || "研修生";
   await getDb().insert(members).values({
     name,
     discordId: value(form, "discordId"),
-    role: "研修生",
-    team: "研修",
+    accountId: value(form, "accountId") || null,
+    role: category,
+    team: category === "準運営" ? "運営" : "研修",
     owner: value(form, "owner") || "未割当",
-    category: "研修生",
+    status: value(form, "status") || "活動中",
+    category,
     followStatus: value(form, "followStatus") || "定期的な1on1は不要",
     interests: value(form, "interests"),
     challenges: value(form, "challenges"),
@@ -100,7 +103,7 @@ export async function updateMember(form: FormData) {
   if (!id) throw new Error("メンバーが見つかりません");
   const category = value(form, "category") || "研修生";
   await getDb().update(members).set({
-    name: value(form, "name"), discordId: value(form, "discordId"), category,
+    name: value(form, "name"), discordId: value(form, "discordId"), accountId: value(form, "accountId") || null, category,
     role: category, team: category === "準運営" ? "運営" : "研修",
     owner: value(form, "owner") || "未割当", status: value(form, "status") || "活動中",
     followStatus: value(form, "followStatus") || "定期的な1on1は不要",

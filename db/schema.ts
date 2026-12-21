@@ -4,6 +4,7 @@ export const members = sqliteTable("members", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
   discordId: text("discord_id"),
+  accountId: text("account_id"),
   role: text("role").notNull(),
   team: text("team").notNull(),
   owner: text("owner").notNull(),
