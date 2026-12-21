@@ -79,6 +79,8 @@ export const projects = sqliteTable("projects", {
   name: text("name").notNull(),
   summary: text("summary").notNull().default(""),
   leadMemberId: integer("lead_member_id").notNull().references(() => members.id),
+  eventAudience: text("event_audience").notNull().default("主担当メンバー"),
+  eventType: text("event_type").notNull().default("内部イベント"),
   operator: text("operator").notNull().default("未割当"),
   status: text("status").notNull().default("アイデア"),
   progress: text("progress").notNull().default(""),

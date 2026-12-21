@@ -60,6 +60,7 @@ async function syncMeeting(id: number) {
       description: `${row.meeting.meetingType}\n${row.meeting.note}`.trim(),
       start: row.meeting.scheduledAt,
       createMeet: true,
+      colorId: row.meeting.meetingType === "大事なmt" ? "11" : row.meeting.meetingType === "簡単なmt" ? "5" : "8",
     });
     await db.update(meetings).set({
       googleEventId: event.id,
@@ -175,6 +176,8 @@ export async function addProject(form: FormData) {
   const db = getDb();
   const [created] = await db.insert(projects).values({
     name, summary: value(form, "summary"), leadMemberId, operator: value(form, "operator") || "未割当",
+    eventAudience: value(form, "eventAudience") || "主担当メンバー",
+    eventType: value(form, "eventType") || "内部イベント",
     status: value(form, "status") || "アイデア", progress: value(form, "progress"), nextStep: value(form, "nextStep"),
     targetAt: value(form, "targetAt") || null, proposalUrl: value(form, "proposalUrl"), resourceUrl: value(form, "resourceUrl"),
     relatedMeetingNoteId: Number(value(form, "relatedMeetingNoteId")) || null, updatedAt: now, createdAt: now,
@@ -191,11 +194,13 @@ async function syncProject(id: number) {
     .innerJoin(members, eq(projects.leadMemberId, members.id)).where(eq(projects.id, id)).get();
   if (!row || !row.project.targetAt) throw new Error("開催日が設定された企画・イベントが見つかりません");
   try {
+    const eventLabel = row.project.eventAudience === "NEXUS全体" ? "NEXUS全体" : row.lead.name;
     const event = await createGoogleCalendarEvent({
-      title: `【NEXUSイベント】${row.project.name}`,
-      description: `${row.project.summary}\n主担当：${row.lead.name}\n担当準運営：${row.project.operator}`.trim(),
+      title: `【${eventLabel}イベント】${row.project.name}`,
+      description: `${row.project.summary}\n区分：${row.project.eventType}\n表示対象：${row.project.eventAudience}\n主担当：${row.lead.name}\n担当準運営：${row.project.operator}`.trim(),
       start: row.project.targetAt.slice(0, 10),
       allDay: true,
+      colorId: row.project.eventType === "外部イベント" ? "3" : "10",
     });
     await db.update(projects).set({
       googleEventId: event.id,
@@ -220,6 +225,8 @@ export async function updateProject(form: FormData) {
   const id = Number(value(form, "id"));
   await getDb().update(projects).set({
     name: value(form, "name"), summary: value(form, "summary"), leadMemberId: Number(value(form, "leadMemberId")),
+    eventAudience: value(form, "eventAudience") || "主担当メンバー",
+    eventType: value(form, "eventType") || "内部イベント",
     operator: value(form, "operator"), status: value(form, "status"), progress: value(form, "progress"),
     nextStep: value(form, "nextStep"), targetAt: value(form, "targetAt") || null,
     proposalUrl: value(form, "proposalUrl"), resourceUrl: value(form, "resourceUrl"),

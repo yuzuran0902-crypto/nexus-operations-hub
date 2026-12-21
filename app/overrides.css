@@ -47,9 +47,16 @@
 
 .event.project-event,
 .meeting-legend .project-event {
-  color: #326ea9;
-  background: #e6eff9;
-  border-color: #4d83bc;
+  color: #176c5b;
+  background: #ddf1ea;
+  border-color: #29977d;
+}
+
+.event.external-event,
+.meeting-legend .external-event {
+  color: #6d4aa1;
+  background: #f0e9fa;
+  border-color: #9b79c8;
 }
 
 .event.na-event,

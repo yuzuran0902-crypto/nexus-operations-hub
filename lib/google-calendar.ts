@@ -135,10 +135,12 @@ export async function createGoogleCalendarEvent(input: {
   start: string;
   allDay?: boolean;
   createMeet?: boolean;
+  colorId?: string;
 }): Promise<GoogleEventResult> {
   const body: Record<string, unknown> = {
     summary: input.title,
     description: input.description || "NEXUS Operations Hubから登録",
+    ...(input.colorId ? { colorId: input.colorId } : {}),
   };
   if (input.allDay) {
     const start = new Date(`${input.start}T00:00:00+09:00`);

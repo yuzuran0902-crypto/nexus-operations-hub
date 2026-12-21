@@ -43,6 +43,13 @@
       "when": 1797859965507,
       "tag": "0005_breezy_satana",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797862698978,
+      "tag": "0006_optimal_sumo",
+      "breakpoints": true
     }
   ]
 }
