@@ -1,0 +1,1 @@
+ALTER TABLE `meetings` ADD `meeting_type` text DEFAULT '定例' NOT NULL;

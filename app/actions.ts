@@ -34,6 +34,7 @@ export async function addMeeting(form: FormData) {
   await getDb().insert(meetings).values({
     memberId,
     owner: value(form, "owner"),
+    meetingType: value(form, "meetingType") || "定例",
     scheduledAt,
     note: value(form, "note"),
     createdAt: new Date().toISOString(),
