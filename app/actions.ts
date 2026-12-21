@@ -5,10 +5,12 @@ import { getDb } from "@/db";
 import { actions, followTasks, meetingNotes, meetings, members, projectMembers, projects, settings } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { createGoogleCalendarEvent } from "@/lib/google-calendar";
+import { requireNexusSession } from "@/lib/nexus-auth";
 
 const value = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
 export async function addMember(form: FormData) {
+  await requireNexusSession();
   const name = value(form, "name");
   if (!name) throw new Error("名前は必須です");
   const category = value(form, "category") || "研修生";
@@ -32,6 +34,7 @@ export async function addMember(form: FormData) {
 }
 
 export async function addMeeting(form: FormData) {
+  await requireNexusSession();
   const memberId = Number(value(form, "memberId"));
   const scheduledAt = value(form, "scheduledAt");
   if (!memberId || !scheduledAt) throw new Error("メンバーと日時は必須です");
@@ -76,6 +79,7 @@ async function syncMeeting(id: number) {
 }
 
 export async function syncMeetingToGoogle(form: FormData) {
+  await requireNexusSession();
   const id = Number(value(form, "id"));
   if (!id) throw new Error("1on1予定が見つかりません");
   await syncMeeting(id);
@@ -83,6 +87,7 @@ export async function syncMeetingToGoogle(form: FormData) {
 }
 
 export async function cancelMeeting(form: FormData) {
+  await requireNexusSession();
   const id = Number(value(form, "id"));
   if (!id) throw new Error("1on1予定が見つかりません");
   await getDb().update(meetings).set({ status: "キャンセル" }).where(eq(meetings.id, id));
@@ -90,6 +95,7 @@ export async function cancelMeeting(form: FormData) {
 }
 
 export async function addAction(form: FormData) {
+  await requireNexusSession();
   const memberId = Number(value(form, "memberId"));
   const content = value(form, "content");
   if (!memberId || !content) throw new Error("メンバーと内容は必須です");
@@ -105,6 +111,7 @@ export async function addAction(form: FormData) {
 }
 
 export async function addMeetingNote(form: FormData) {
+  await requireNexusSession();
   const memberId = Number(value(form, "memberId"));
   const heldAt = value(form, "heldAt");
   if (!memberId || !heldAt) throw new Error("メンバーと実施日は必須です");
@@ -128,6 +135,7 @@ export async function addMeetingNote(form: FormData) {
 }
 
 export async function updateMeetingNote(form: FormData) {
+  await requireNexusSession();
   const id = Number(value(form, "id"));
   const memberId = Number(value(form, "memberId"));
   const heldAt = value(form, "heldAt");
@@ -142,6 +150,7 @@ export async function updateMeetingNote(form: FormData) {
 }
 
 export async function updateMember(form: FormData) {
+  await requireNexusSession();
   const id = Number(value(form, "id"));
   if (!id) throw new Error("メンバーが見つかりません");
   const category = value(form, "category") || "研修生";
@@ -157,6 +166,7 @@ export async function updateMember(form: FormData) {
 }
 
 export async function addFollowTask(form: FormData) {
+  await requireNexusSession();
   const memberId = Number(value(form, "memberId"));
   const content = value(form, "content");
   if (!memberId || !content) throw new Error("対象メンバーと対応内容は必須です");
@@ -170,12 +180,14 @@ export async function addFollowTask(form: FormData) {
 }
 
 export async function updateFollowTask(form: FormData) {
+  await requireNexusSession();
   const id = Number(value(form, "id"));
   await getDb().update(followTasks).set({ status: value(form, "status") }).where(eq(followTasks.id, id));
   revalidatePath("/");
 }
 
 export async function addProject(form: FormData) {
+  await requireNexusSession();
   const leadMemberId = Number(value(form, "leadMemberId"));
   const name = value(form, "name");
   if (!leadMemberId || !name) throw new Error("企画名と主担当は必須です");
@@ -222,6 +234,7 @@ async function syncProject(id: number) {
 }
 
 export async function syncProjectToGoogle(form: FormData) {
+  await requireNexusSession();
   const id = Number(value(form, "id"));
   if (!id) throw new Error("企画・イベントが見つかりません");
   await syncProject(id);
@@ -229,6 +242,7 @@ export async function syncProjectToGoogle(form: FormData) {
 }
 
 export async function updateProject(form: FormData) {
+  await requireNexusSession();
   const id = Number(value(form, "id"));
   await getDb().update(projects).set({
     name: value(form, "name"), summary: value(form, "summary"), leadMemberId: Number(value(form, "leadMemberId")),
@@ -246,6 +260,7 @@ export async function updateProject(form: FormData) {
 }
 
 export async function updateSettings(form: FormData) {
+  await requireNexusSession();
   const staleDays = Math.min(365, Math.max(7, Number(value(form, "staleDays")) || 30));
   await getDb().update(settings).set({ staleDays, updatedAt: new Date().toISOString() }).where(eq(settings.id, 1));
   revalidatePath("/");

@@ -1,9 +1,13 @@
 import { connectGoogleAccount, verifyOAuthState } from "@/lib/google-calendar";
+import { hasNexusSession } from "@/lib/nexus-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  if (!await hasNexusSession()) {
+    return Response.redirect(new URL("/login?returnTo=%2F%3Fview%3Dsettings%26tab%3Dconnections", url.origin), 302);
+  }
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state") || "";
   const oauthError = url.searchParams.get("error");

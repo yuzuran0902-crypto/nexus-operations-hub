@@ -1,8 +1,12 @@
 import { googleAuthorizationUrl } from "@/lib/google-calendar";
+import { hasNexusSession } from "@/lib/nexus-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  if (!await hasNexusSession()) {
+    return Response.redirect(new URL("/login?returnTo=%2F%3Fview%3Dsettings%26tab%3Dconnections", request.url), 302);
+  }
   try {
     return Response.redirect(await googleAuthorizationUrl(), 302);
   } catch (error) {

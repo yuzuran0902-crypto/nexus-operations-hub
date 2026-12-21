@@ -6,5 +6,8 @@ declare namespace Cloudflare {
     GOOGLE_CLIENT_SECRET?: string;
     GOOGLE_TOKEN_ENCRYPTION_KEY?: string;
     GOOGLE_REDIRECT_URI?: string;
+    NEXUS_LOGIN_PASSWORD?: string;
+    NEXUS_LOGIN_PASSWORD_ALT?: string;
+    NEXUS_SESSION_SECRET?: string;
   }
 }

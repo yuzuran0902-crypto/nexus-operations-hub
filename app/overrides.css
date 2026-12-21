@@ -45,6 +45,20 @@
   font-weight: 750;
 }
 
+.logout-button {
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 12px;
+  color: #b8cec7;
+  background: transparent;
+  border: 1px solid #35564e;
+}
+
+.logout-button:hover {
+  color: #fff;
+  background: #1d4038;
+}
+
 .event.project-event,
 .meeting-legend .project-event {
   color: #176c5b;
