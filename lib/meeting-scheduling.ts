@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { meetings, members } from "@/db/schema";
-import { createGoogleCalendarEvent } from "@/lib/google-calendar";
+import { createGoogleCalendarEvent, updateGoogleCalendarEvent } from "@/lib/google-calendar";
 import { requireNexusSession } from "@/lib/nexus-auth";
 
 const value = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
@@ -43,14 +43,18 @@ export async function syncMeeting(id: number) {
   const row = await db.select({ meeting: meetings, member: members }).from(meetings)
     .innerJoin(members, eq(meetings.memberId, members.id)).where(eq(meetings.id, id)).get();
   if (!row) throw new Error("1on1予定が見つかりません");
+  if (row.meeting.googleEventId && row.meeting.googleSyncStatus === "同期済み") return;
   try {
-    const event = await createGoogleCalendarEvent({
+    const eventInput = {
       title: `【NEXUS 1on1】${row.member.name} × ${row.meeting.owner}`,
       description: `${row.meeting.meetingType}\n${row.meeting.note}`.trim(),
       start: row.meeting.scheduledAt,
       createMeet: row.meeting.meetingType === "大事なmt",
       colorId: row.meeting.meetingType === "大事なmt" ? "11" : row.meeting.meetingType === "簡単なmt" ? "5" : "8",
-    });
+    };
+    const event = row.meeting.googleEventId
+      ? await updateGoogleCalendarEvent(row.meeting.googleEventId, eventInput)
+      : await createGoogleCalendarEvent(eventInput);
     await db.update(meetings).set({
       googleEventId: event.id,
       googleEventUrl: event.htmlLink,
@@ -62,4 +66,24 @@ export async function syncMeeting(id: number) {
     await db.update(meetings).set({ googleSyncStatus: "同期エラー" }).where(eq(meetings.id, id));
     throw error;
   }
+}
+
+export async function updateMeeting(form: FormData) {
+  await requireNexusSession();
+  const id = Number(value(form, "id"));
+  const scheduledAt = value(form, "scheduledAt");
+  if (!id || !scheduledAt) throw new Error("予定と日時は必須です");
+
+  const db = getDb();
+  const current = await db.select().from(meetings).where(eq(meetings.id, id)).get();
+  if (!current) throw new Error("1on1予定が見つかりません");
+
+  await db.update(meetings).set({
+    owner: value(form, "owner") || current.owner,
+    meetingType: value(form, "meetingType") || current.meetingType,
+    scheduledAt,
+    note: value(form, "note"),
+    googleSyncStatus: current.googleEventId ? "更新待ち" : "未同期",
+  }).where(eq(meetings.id, id));
+  await db.update(members).set({ nextMeetingAt: scheduledAt.slice(0, 10) }).where(eq(members.id, current.memberId));
 }

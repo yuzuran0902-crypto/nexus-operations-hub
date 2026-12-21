@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { actions, followTasks, meetingNotes, meetings, members, projectMembers, projects, settings } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { createGoogleCalendarEvent } from "@/lib/google-calendar";
+import { createGoogleCalendarEvent, updateGoogleCalendarEvent } from "@/lib/google-calendar";
 import { requireNexusSession } from "@/lib/nexus-auth";
 import { createMeeting, syncMeeting } from "@/lib/meeting-scheduling";
 
@@ -179,15 +179,19 @@ async function syncProject(id: number) {
   const row = await db.select({ project: projects, lead: members }).from(projects)
     .innerJoin(members, eq(projects.leadMemberId, members.id)).where(eq(projects.id, id)).get();
   if (!row || !row.project.targetAt) throw new Error("開催日が設定された企画・イベントが見つかりません");
+  if (row.project.googleEventId && row.project.googleSyncStatus === "同期済み") return;
   try {
     const eventLabel = row.project.eventAudience === "NEXUS全体" ? "NEXUS全体" : row.lead.name;
-    const event = await createGoogleCalendarEvent({
+    const eventInput = {
       title: `【${eventLabel}イベント】${row.project.name}`,
       description: `${row.project.summary}\n区分：${row.project.eventType}\n表示対象：${row.project.eventAudience}\n主担当：${row.lead.name}\n担当準運営：${row.project.operator}`.trim(),
       start: row.project.targetAt.slice(0, 10),
       allDay: true,
       colorId: row.project.eventType === "外部イベント" ? "3" : "10",
-    });
+    };
+    const event = row.project.googleEventId
+      ? await updateGoogleCalendarEvent(row.project.googleEventId, eventInput)
+      : await createGoogleCalendarEvent(eventInput);
     await db.update(projects).set({
       googleEventId: event.id,
       googleEventUrl: event.htmlLink,
@@ -211,6 +215,7 @@ export async function syncProjectToGoogle(form: FormData) {
 export async function updateProject(form: FormData) {
   await requireNexusSession();
   const id = Number(value(form, "id"));
+  const current = await getDb().select().from(projects).where(eq(projects.id, id)).get();
   await getDb().update(projects).set({
     name: value(form, "name"), summary: value(form, "summary"), leadMemberId: Number(value(form, "leadMemberId")),
     eventAudience: value(form, "eventAudience") || "主担当メンバー",
@@ -218,7 +223,9 @@ export async function updateProject(form: FormData) {
     operator: value(form, "operator"), status: value(form, "status"), progress: value(form, "progress"),
     nextStep: value(form, "nextStep"), targetAt: value(form, "targetAt") || null,
     proposalUrl: value(form, "proposalUrl"), resourceUrl: value(form, "resourceUrl"),
-    relatedMeetingNoteId: Number(value(form, "relatedMeetingNoteId")) || null, updatedAt: new Date().toISOString(),
+    relatedMeetingNoteId: Number(value(form, "relatedMeetingNoteId")) || null,
+    googleSyncStatus: current?.googleEventId ? "更新待ち" : "未同期",
+    updatedAt: new Date().toISOString(),
   }).where(eq(projects.id, id));
   await getDb().delete(projectMembers).where(eq(projectMembers.projectId, id));
   const ids = [...new Set([Number(value(form, "leadMemberId")), ...form.getAll("memberIds").map(Number).filter(Boolean)])].filter(Boolean);

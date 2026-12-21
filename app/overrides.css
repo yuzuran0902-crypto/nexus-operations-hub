@@ -114,6 +114,40 @@ button svg {
   flex: none;
 }
 
+.google-sync-locked,
+.google-sync-locked:disabled {
+  color: #53665f;
+  background: #edf2f0;
+  border: 1px solid #cfdad6;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.meeting-edit > summary {
+  padding: 8px 11px;
+  color: #176c5b;
+  background: #fff;
+  border: 1px solid #bfd5ce;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
+}
+
+.meeting-edit[open] {
+  flex-basis: 100%;
+}
+
+.meeting-edit form {
+  width: min(430px, 100%);
+  margin: 10px 0 0 auto;
+  padding: 16px;
+  background: #f7faf8;
+  border: 1px solid #dce7e2;
+  border-radius: 12px;
+}
+
 .note-text {
   grid-column: 2 / -1;
   width: auto;
@@ -250,6 +284,10 @@ button svg {
   margin-left: 4px;
   font-weight: 600;
   opacity: .78;
+}
+
+.event-title {
+  min-width: 0;
 }
 
 .event.meeting-regular,
@@ -468,17 +506,19 @@ button svg {
   }
 
   .schedule-actions {
-    justify-content: space-between;
+    justify-content: flex-start;
+    flex-wrap: wrap;
   }
 
   .calendar-icon-button {
-    width: 44px;
-    height: 44px;
-    padding: 0;
+    width: auto;
+    min-height: 44px;
+    height: auto;
+    padding: 9px 12px;
     border-radius: 12px;
+    font-size: 12px;
   }
 
-  .calendar-button-label,
   .calendar-icon-link span {
     position: absolute;
     width: 1px;
@@ -489,6 +529,10 @@ button svg {
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
+  }
+
+  .calendar-button-label {
+    display: inline;
   }
 
   .calendar-icon-link {
@@ -550,6 +594,52 @@ button svg {
   .month-nav a {
     flex: 1;
     min-width: 0;
+  }
+
+  .calendar-grid {
+    width: 100%;
+    max-width: 100%;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    overflow: hidden;
+    border-radius: 12px;
+  }
+
+  .calendar-grid .day {
+    min-width: 0;
+    min-height: 86px;
+    padding: 4px 2px;
+    overflow: hidden;
+  }
+
+  .calendar-grid .day > span {
+    width: 21px;
+    height: 21px;
+    font-size: 11px;
+  }
+
+  .calendar-grid .event {
+    display: block;
+    min-width: 0;
+    margin-top: 4px;
+    padding: 4px 3px;
+    overflow: hidden;
+    border-left-width: 2px;
+    font-size: 10px;
+    line-height: 1.25;
+  }
+
+  .calendar-grid .event-title,
+  .calendar-grid .event small {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .calendar-grid .event small {
+    margin-top: 2px;
+    font-size: 9px;
   }
 
   .meeting-legend {

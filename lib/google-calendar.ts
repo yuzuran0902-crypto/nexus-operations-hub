@@ -12,6 +12,15 @@ type GoogleEventResult = {
   hangoutLink?: string;
 };
 
+type GoogleEventInput = {
+  title: string;
+  description?: string;
+  start: string;
+  allDay?: boolean;
+  createMeet?: boolean;
+  colorId?: string;
+};
+
 function required(name: "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET" | "GOOGLE_TOKEN_ENCRYPTION_KEY") {
   const result = env[name];
   if (!result) throw new Error(`Google連携の環境変数 ${name} が未設定です`);
@@ -129,14 +138,7 @@ async function accessToken() {
   return token.access_token;
 }
 
-export async function createGoogleCalendarEvent(input: {
-  title: string;
-  description?: string;
-  start: string;
-  allDay?: boolean;
-  createMeet?: boolean;
-  colorId?: string;
-}): Promise<GoogleEventResult> {
+function googleEventBody(input: GoogleEventInput, update = false) {
   const body: Record<string, unknown> = {
     summary: input.title,
     description: input.description || "NEXUS Operations Hubから登録",
@@ -156,7 +158,14 @@ export async function createGoogleCalendarEvent(input: {
   }
   if (input.createMeet) {
     body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } };
+  } else if (update) {
+    body.conferenceData = null;
   }
+  return body;
+}
+
+export async function createGoogleCalendarEvent(input: GoogleEventInput): Promise<GoogleEventResult> {
+  const body = googleEventBody(input);
   const params = new URLSearchParams({ conferenceDataVersion: input.createMeet ? "1" : "0", sendUpdates: "none" });
   const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
     method: "POST",
@@ -165,5 +174,17 @@ export async function createGoogleCalendarEvent(input: {
   });
   const event = await response.json<GoogleEventResult & { error?: { message?: string } }>();
   if (!response.ok) throw new Error(event.error?.message || "Googleカレンダーへの追加に失敗しました");
+  return event;
+}
+
+export async function updateGoogleCalendarEvent(eventId: string, input: GoogleEventInput): Promise<GoogleEventResult> {
+  const params = new URLSearchParams({ conferenceDataVersion: "1", sendUpdates: "none" });
+  const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?${params}`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
+    body: JSON.stringify(googleEventBody(input, true)),
+  });
+  const event = await response.json<GoogleEventResult & { error?: { message?: string } }>();
+  if (!response.ok) throw new Error(event.error?.message || "Googleカレンダーの更新に失敗しました");
   return event;
 }
