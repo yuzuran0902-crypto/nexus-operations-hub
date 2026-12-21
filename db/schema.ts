@@ -30,6 +30,11 @@ export const meetings = sqliteTable("meetings", {
   status: text("status").notNull().default("未実施"),
   completedAt: text("completed_at"),
   note: text("note").notNull().default(""),
+  googleEventId: text("google_event_id"),
+  googleEventUrl: text("google_event_url"),
+  googleMeetUrl: text("google_meet_url"),
+  googleSyncStatus: text("google_sync_status").notNull().default("未同期"),
+  googleSyncedAt: text("google_synced_at"),
   createdAt: text("created_at").notNull(),
 });
 
@@ -82,8 +87,23 @@ export const projects = sqliteTable("projects", {
   proposalUrl: text("proposal_url").notNull().default(""),
   resourceUrl: text("resource_url").notNull().default(""),
   relatedMeetingNoteId: integer("related_meeting_note_id").references(() => meetingNotes.id),
+  googleEventId: text("google_event_id"),
+  googleEventUrl: text("google_event_url"),
+  googleSyncStatus: text("google_sync_status").notNull().default("未同期"),
+  googleSyncedAt: text("google_synced_at"),
   updatedAt: text("updated_at").notNull(),
   createdAt: text("created_at").notNull(),
+});
+
+// OAuth の更新トークンは、実行環境の秘密鍵で暗号化してから保存する。
+// クライアントシークレットや暗号鍵そのものは D1 / GitHub に置かない。
+export const googleConnections = sqliteTable("google_connections", {
+  id: integer("id").primaryKey(),
+  encryptedRefreshToken: text("encrypted_refresh_token").notNull(),
+  tokenIv: text("token_iv").notNull(),
+  accountLabel: text("account_label").notNull().default("NEXUS専用Googleアカウント"),
+  connectedAt: text("connected_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
 });
 
 export const projectMembers = sqliteTable("project_members", {

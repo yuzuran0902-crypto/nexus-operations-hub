@@ -1,0 +1,32 @@
+.check-field {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 7px 9px;
+  background: #f2f8f5;
+  border: 1px solid #d9e9e3;
+  border-radius: 10px;
+  padding: 12px;
+  margin: 8px 0 14px;
+  color: #275e52;
+  font-size: 13px;
+  font-weight: 700;
+}
+.check-field input { margin-top: 2px; }
+.check-field small { grid-column: 2; color: var(--muted); font-weight: 500; line-height: 1.45; }
+.check-field.disabled { opacity: .7; }
+.google-link { display: inline-block; color: #176c5b; font-size: 12px; font-weight: 750; margin: 5px 12px 0 0; }
+.small-button { padding: 8px 10px; font-size: 12px; white-space: nowrap; }
+.connection-button { display: inline-flex; align-items: center; justify-content: center; background: #157564; color: #fff; border-radius: 10px; padding: 10px 14px; margin-top: 16px; font-size: 13px; font-weight: 750; }
+.google-panel { border-color: #bcded4; }
+.connection-notice:empty { display: none; }
+.connection-notice p { padding: 12px 15px; border-radius: 10px; background: #edf1ef; color: #53625c; }
+.connection-notice .success { background: #e1f3ec; color: #13735f; }
+.connection-notice .error { background: #fce7e2; color: #a43e27; }
+.google-sync-card { max-width: 900px; margin-top: 16px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.google-sync-card h3 { margin: 0 0 4px; }
+.google-sync-card p { margin: 0; }
+
+@media (max-width: 680px) {
+  .google-sync-card { align-items: stretch; flex-direction: column; }
+}

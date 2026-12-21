@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { actions, followTasks, meetingNotes, meetings, members, projectMembers, projects, settings } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { createGoogleCalendarEvent } from "@/lib/google-calendar";
 
 const value = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
@@ -34,15 +35,49 @@ export async function addMeeting(form: FormData) {
   const memberId = Number(value(form, "memberId"));
   const scheduledAt = value(form, "scheduledAt");
   if (!memberId || !scheduledAt) throw new Error("メンバーと日時は必須です");
-  await getDb().insert(meetings).values({
+  const db = getDb();
+  const [created] = await db.insert(meetings).values({
     memberId,
     owner: value(form, "owner"),
     meetingType: value(form, "meetingType") || "定例",
     scheduledAt,
     note: value(form, "note"),
     createdAt: new Date().toISOString(),
-  });
-  await getDb().update(members).set({ nextMeetingAt: scheduledAt.slice(0, 10) }).where(eq(members.id, memberId));
+  }).returning({ id: meetings.id });
+  await db.update(members).set({ nextMeetingAt: scheduledAt.slice(0, 10) }).where(eq(members.id, memberId));
+  if (form.get("syncToGoogle") === "on") await syncMeeting(created.id);
+  revalidatePath("/");
+}
+
+async function syncMeeting(id: number) {
+  const db = getDb();
+  const row = await db.select({ meeting: meetings, member: members }).from(meetings)
+    .innerJoin(members, eq(meetings.memberId, members.id)).where(eq(meetings.id, id)).get();
+  if (!row) throw new Error("1on1予定が見つかりません");
+  try {
+    const event = await createGoogleCalendarEvent({
+      title: `【NEXUS 1on1】${row.member.name} × ${row.meeting.owner}`,
+      description: `${row.meeting.meetingType}\n${row.meeting.note}`.trim(),
+      start: row.meeting.scheduledAt,
+      createMeet: true,
+    });
+    await db.update(meetings).set({
+      googleEventId: event.id,
+      googleEventUrl: event.htmlLink,
+      googleMeetUrl: event.hangoutLink || null,
+      googleSyncStatus: "同期済み",
+      googleSyncedAt: new Date().toISOString(),
+    }).where(eq(meetings.id, id));
+  } catch (error) {
+    await db.update(meetings).set({ googleSyncStatus: "同期エラー" }).where(eq(meetings.id, id));
+    throw error;
+  }
+}
+
+export async function syncMeetingToGoogle(form: FormData) {
+  const id = Number(value(form, "id"));
+  if (!id) throw new Error("1on1予定が見つかりません");
+  await syncMeeting(id);
   revalidatePath("/");
 }
 
@@ -137,14 +172,47 @@ export async function addProject(form: FormData) {
   const name = value(form, "name");
   if (!leadMemberId || !name) throw new Error("企画名と主担当は必須です");
   const now = new Date().toISOString();
-  const [created] = await getDb().insert(projects).values({
+  const db = getDb();
+  const [created] = await db.insert(projects).values({
     name, summary: value(form, "summary"), leadMemberId, operator: value(form, "operator") || "未割当",
     status: value(form, "status") || "アイデア", progress: value(form, "progress"), nextStep: value(form, "nextStep"),
     targetAt: value(form, "targetAt") || null, proposalUrl: value(form, "proposalUrl"), resourceUrl: value(form, "resourceUrl"),
     relatedMeetingNoteId: Number(value(form, "relatedMeetingNoteId")) || null, updatedAt: now, createdAt: now,
   }).returning({ id: projects.id });
   const ids = [...new Set([leadMemberId, ...form.getAll("memberIds").map(Number).filter(Boolean)])];
-  if (ids.length) await getDb().insert(projectMembers).values(ids.map(memberId => ({ projectId: created.id, memberId })));
+  if (ids.length) await db.insert(projectMembers).values(ids.map(memberId => ({ projectId: created.id, memberId })));
+  if (form.get("syncToGoogle") === "on" && value(form, "targetAt")) await syncProject(created.id);
+  revalidatePath("/");
+}
+
+async function syncProject(id: number) {
+  const db = getDb();
+  const row = await db.select({ project: projects, lead: members }).from(projects)
+    .innerJoin(members, eq(projects.leadMemberId, members.id)).where(eq(projects.id, id)).get();
+  if (!row || !row.project.targetAt) throw new Error("開催日が設定された企画・イベントが見つかりません");
+  try {
+    const event = await createGoogleCalendarEvent({
+      title: `【NEXUSイベント】${row.project.name}`,
+      description: `${row.project.summary}\n主担当：${row.lead.name}\n担当準運営：${row.project.operator}`.trim(),
+      start: row.project.targetAt.slice(0, 10),
+      allDay: true,
+    });
+    await db.update(projects).set({
+      googleEventId: event.id,
+      googleEventUrl: event.htmlLink,
+      googleSyncStatus: "同期済み",
+      googleSyncedAt: new Date().toISOString(),
+    }).where(eq(projects.id, id));
+  } catch (error) {
+    await db.update(projects).set({ googleSyncStatus: "同期エラー" }).where(eq(projects.id, id));
+    throw error;
+  }
+}
+
+export async function syncProjectToGoogle(form: FormData) {
+  const id = Number(value(form, "id"));
+  if (!id) throw new Error("企画・イベントが見つかりません");
+  await syncProject(id);
   revalidatePath("/");
 }
 
