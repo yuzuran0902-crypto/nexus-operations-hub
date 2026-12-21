@@ -1,6 +1,6 @@
 {
-  "name": "NEXUS Operations Hub",
-  "short_name": "NEXUS",
+  "name": "NEXUS 管理アプリ",
+  "short_name": "管理アプリ",
   "description": "NEXUS運営専用の1on1・企画管理アプリ",
   "start_url": "/",
   "display": "standalone",

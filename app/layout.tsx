@@ -5,7 +5,7 @@ import "./overrides.css";
 import "./save-feedback.css";
 
 export const metadata: Metadata = {
-  title: "NEXUS Operations Hub",
+  title: "NEXUS 管理アプリ",
   description: "メンバーと1on1を継続的に支える、NEXUS運営専用システム。",
   manifest: "/manifest.webmanifest",
   icons: {

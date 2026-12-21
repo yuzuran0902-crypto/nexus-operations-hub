@@ -1,6 +1,6 @@
 {
-  "name": "NEXUS Operations Hub",
-  "short_name": "NEXUS",
+  "name": "NEXUS 管理アプリ",
+  "short_name": "管理アプリ",
   "description": "NEXUS運営専用の1on1・企画管理アプリ",
   "id": "/nexus-operations-hub/",
   "start_url": "/nexus-operations-hub/?source=homescreen",
@@ -12,6 +12,11 @@
     {
       "src": "./app-icon-192.png",
       "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./app-icon-512.png",
+      "sizes": "512x512",
       "type": "image/png"
     }
   ]
