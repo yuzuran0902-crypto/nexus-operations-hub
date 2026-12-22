@@ -118,14 +118,17 @@ export async function addAction(form: FormData) {
   const assigneeName = value(form, "assigneeName");
   const ownerByMember = await naOwnersForMembers(memberIds, assigneeName);
   const createdAt = new Date().toISOString();
-  await getDb().insert(actions).values(memberIds.map(memberId => ({
-    memberId,
-    content,
-    assigneeType: value(form, "assigneeType"),
-    assigneeName: ownerByMember.get(memberId) || assigneeName,
-    dueAt: value(form, "dueAt") || null,
-    createdAt,
-  })));
+  const db = getDb();
+  for (let index = 0; index < memberIds.length; index += 8) {
+    await db.insert(actions).values(memberIds.slice(index, index + 8).map(memberId => ({
+      memberId,
+      content,
+      assigneeType: value(form, "assigneeType"),
+      assigneeName: ownerByMember.get(memberId) || assigneeName,
+      dueAt: value(form, "dueAt") || null,
+      createdAt,
+    })));
+  }
   revalidatePath("/");
 }
 
@@ -206,12 +209,15 @@ export async function addFollowTask(form: FormData) {
   const fallbackOwner = value(form, "operator") || operatorName;
   const ownerByMember = await naOwnersForMembers(memberIds, fallbackOwner);
   const createdAt = new Date().toISOString();
-  await getDb().insert(followTasks).values(memberIds.map(memberId => ({
-    memberId, operator: ownerByMember.get(memberId) || fallbackOwner, content,
-    scheduledAt: value(form, "scheduledAt") || null, kind: value(form, "kind") || "通常フォロー",
-    status: value(form, "status") || "未対応", projectId: Number(value(form, "projectId")) || null,
-    memo: value(form, "memo"), createdAt,
-  })));
+  const db = getDb();
+  for (let index = 0; index < memberIds.length; index += 8) {
+    await db.insert(followTasks).values(memberIds.slice(index, index + 8).map(memberId => ({
+      memberId, operator: ownerByMember.get(memberId) || fallbackOwner, content,
+      scheduledAt: value(form, "scheduledAt") || null, kind: value(form, "kind") || "通常フォロー",
+      status: value(form, "status") || "未対応", projectId: Number(value(form, "projectId")) || null,
+      memo: value(form, "memo"), createdAt,
+    })));
+  }
   revalidatePath("/");
 }
 
