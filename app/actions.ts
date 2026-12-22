@@ -346,6 +346,20 @@ export async function updateNa(form: FormData) {
   revalidatePath("/");
 }
 
+export async function updateNaStatus(form: FormData) {
+  await requireNexusSession();
+  const ids = actionIds(form);
+  const status = value(form, "status");
+  if (!ids.length) throw new Error("更新するNAが見つかりません");
+  if (!["未着手", "未対応", "対応中", "完了", "保留"].includes(status))
+    throw new Error("対応状況を確認してください");
+  await getDb()
+    .update(actions)
+    .set({ status, updatedAt: new Date().toISOString() })
+    .where(inArray(actions.id, ids));
+  revalidatePath("/");
+}
+
 export async function deleteNa(form: FormData) {
   await requireNexusSession();
   const ids = actionIds(form);

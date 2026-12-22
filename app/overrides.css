@@ -880,6 +880,30 @@ button svg {
   margin: 0;
 }
 
+.na-status-form {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+}
+
+.na-status-form select {
+  min-height: 36px;
+  padding: 7px 28px 7px 9px;
+  color: #40534c;
+  background: white;
+  border: 1px solid #cfdad6;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.na-status-save {
+  min-height: 36px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
 .na-row-edit,
 .na-row-delete,
 .na-row-actions .copy-text-button {
@@ -1073,7 +1097,20 @@ button svg {
     flex-basis: calc(100% - 75px);
   }
 
+  .na-status-form {
+    order: 3;
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .na-status-form select,
+  .na-status-save {
+    width: 100%;
+  }
+
   .na-row-actions {
+    order: 4;
     width: 100%;
     display: grid;
     grid-template-columns: repeat(3, 1fr);

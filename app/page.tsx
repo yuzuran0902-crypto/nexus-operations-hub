@@ -41,6 +41,7 @@ import {
   syncMeetingToGoogle,
   syncProjectToGoogle,
   updateNa,
+  updateNaStatus,
   updateFollowTask,
   updateMeetingNote,
   updateMember,
@@ -1873,11 +1874,31 @@ export default async function Home({
                           <strong>{item.title}</strong>
                           <span>{`対象 ${compactNames(item.members)} · 担当 ${compactNames(item.assignees)} · 期限 ${fmt(item.dueAt)}${resultText ? " · 成果あり" : ""}`}</span>
                         </a>
-                        <Badge
-                          tone={item.status === "完了" ? "mint" : "slate"}
-                        >
-                          {item.status}
-                        </Badge>
+                        <form className="na-status-form" action={updateNaStatus}>
+                          <input
+                            type="hidden"
+                            name="actionIds"
+                            value={item.ids.join(",")}
+                          />
+                          <select
+                            name="status"
+                            defaultValue={item.status}
+                            aria-label={`${item.title}の対応状況`}
+                          >
+                            {["未着手", "未対応", "対応中", "完了", "保留"].map(
+                              (status) => (
+                                <option key={status}>{status}</option>
+                              ),
+                            )}
+                          </select>
+                          <SubmitFeedback
+                            className="na-status-save"
+                            pendingLabel="保存中…"
+                            successLabel="状況を更新しました"
+                          >
+                            保存
+                          </SubmitFeedback>
+                        </form>
                         <div className="na-row-actions">
                           <CopyTextButton
                             text={resultText ? `【NA成果】\n\n${resultText}` : ""}
