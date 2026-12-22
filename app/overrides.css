@@ -360,11 +360,27 @@ button svg {
 }
 
 .event-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .event-owner-emoji {
-  display: none;
+  display: inline-block;
+  font-size: 13px;
+}
+
+.event-member-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.event-owner {
+  flex: none;
 }
 
 .event.meeting-regular,
@@ -823,7 +839,7 @@ button svg {
     font-size: 9px;
   }
 
-  .calendar-grid .event-owner-name {
+  .calendar-grid .event.has-member-emoji .event-member-name {
     display: none;
   }
 
