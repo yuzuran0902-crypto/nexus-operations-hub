@@ -60,6 +60,7 @@ import { splitNaContent } from "@/lib/na";
 import { NativeSubmitForm } from "@/components/native-submit-form";
 import { NaImageField } from "@/components/na-image-field";
 import { CopyTextButton } from "@/components/copy-text-button";
+import { NaCopySelector } from "@/components/na-copy-selector";
 
 export const dynamic = "force-dynamic";
 const labels: Record<string, string> = {
@@ -313,24 +314,18 @@ function formatMeetingNotesForDiscord(
   return ["【1on1記録まとめ】", ...records].join("\n\n");
 }
 
-function formatNaResultsForDiscord(items: GroupedAction[], scope: string) {
-  const results = items
-    .filter((item) => item.resultText || item.resultUrl || item.resultImageUrl)
-    .map((item) =>
-      [
-        `■ ${item.title}`,
-        `対象：${item.members.join("・")}`,
-        `担当：${item.assignees.join("・")}`,
-        item.resultText && `成果：\n${item.resultText}`,
-        item.resultUrl && `成果リンク：${item.resultUrl}`,
-        item.resultImageUrl && `成果画像：${item.resultImageUrl}`,
-      ]
-        .filter(Boolean)
-        .join("\n"),
-    );
-  return results.length
-    ? [`【NA成果まとめ（${scope}）】`, ...results].join("\n\n")
-    : "";
+function formatNaResultBlock(item: GroupedAction) {
+  if (!item.resultText && !item.resultUrl && !item.resultImageUrl) return "";
+  return [
+    `■ ${item.title}`,
+    `対象：${item.members.join("・")}`,
+    `担当：${item.assignees.join("・")}`,
+    item.resultText && `成果：\n${item.resultText}`,
+    item.resultUrl && `成果リンク：${item.resultUrl}`,
+    item.resultImageUrl && `成果画像：${item.resultImageUrl}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 function compactNames(names: string[]) {
   return names.length > 4
@@ -916,9 +911,17 @@ export default async function Home({
       shownActions.find((item) => item.key === p.na) ??
       groupedAllActions.find((item) => item.key === p.na);
   const meetingNotesCopyText = formatMeetingNotesForDiscord(nts);
-  const naResultsCopyText = formatNaResultsForDiscord(
-    shownActions,
-    actionScope === "mine" ? "自分の担当" : "全体",
+  const naCopyItems = shownActions.flatMap((item) =>
+    item.members.length === 1
+      ? [
+          {
+            key: item.key,
+            member: item.members[0],
+            title: item.title,
+            text: formatNaResultBlock(item),
+          },
+        ]
+      : [],
   );
   const memberSelect = (name = "memberId", selected?: number) => (
     <label className="field">
@@ -1853,26 +1856,67 @@ export default async function Home({
                       全体
                     </a>
                   </div>
-                  <CopyTextButton
-                    text={naResultsCopyText}
-                    label="成果をまとめてコピー"
-                    emptyLabel="この範囲にはコピーできる成果がありません"
-                  />
+                  {actionScope === "mine" && (
+                    <NaCopySelector items={naCopyItems} />
+                  )}
                   {quickAction}
                 </div>
               </Intro>
               <section className="panel list-panel">
                 {shownActions.length ? (
-                  shownActions.map((item) => (
-                    <Row
-                      key={item.key}
-                      title={item.title}
-                      sub={`対象 ${compactNames(item.members)} · 担当 ${compactNames(item.assignees)} · 期限 ${fmt(item.dueAt)}${item.resultText || item.resultUrl || item.resultImageUrl ? " · 成果あり" : ""}`}
-                      badge={item.status}
-                      tone={item.status === "完了" ? "mint" : "slate"}
-                      href={`/?view=actions&scope=${actionScope}&na=${encodeURIComponent(item.key)}`}
-                    />
-                  ))
+                  shownActions.map((item) => {
+                    const editHref = `/?view=actions&scope=${actionScope}&na=${encodeURIComponent(item.key)}`;
+                    const resultText = formatNaResultBlock(item);
+                    return (
+                      <article className="table-row na-list-row" key={item.key}>
+                        <a className="na-row-main grow" href={editHref}>
+                          <strong>{item.title}</strong>
+                          <span>{`対象 ${compactNames(item.members)} · 担当 ${compactNames(item.assignees)} · 期限 ${fmt(item.dueAt)}${resultText ? " · 成果あり" : ""}`}</span>
+                        </a>
+                        <Badge
+                          tone={item.status === "完了" ? "mint" : "slate"}
+                        >
+                          {item.status}
+                        </Badge>
+                        <div className="na-row-actions">
+                          <CopyTextButton
+                            text={resultText ? `【NA成果】\n\n${resultText}` : ""}
+                            label="成果コピー"
+                            emptyLabel="このNAには成果がまだ入力されていません"
+                          />
+                          <a className="na-row-edit" href={editHref}>
+                            <Pencil size={16} />
+                            編集
+                          </a>
+                          <form action={deleteNa}>
+                            <input
+                              type="hidden"
+                              name="actionIds"
+                              value={item.ids.join(",")}
+                            />
+                            <input
+                              type="hidden"
+                              name="legacyGroups"
+                              value={JSON.stringify(item.legacyGroups ?? [])}
+                            />
+                            <SubmitFeedback
+                              className="na-row-delete"
+                              pendingLabel="削除中…"
+                              successLabel="NAを削除しました"
+                              confirmMessage={
+                                actionScope === "mine"
+                                  ? `${item.members[0]}の「${item.title}」を削除しますか？`
+                                  : `「${item.title}」を対象研修生全員から削除しますか？`
+                              }
+                            >
+                              <Trash2 size={16} />
+                              削除
+                            </SubmitFeedback>
+                          </form>
+                        </div>
+                      </article>
+                    );
+                  })
                 ) : (
                   <Empty text="NAはまだありません。" />
                 )}

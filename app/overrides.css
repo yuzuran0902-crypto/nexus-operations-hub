@@ -851,6 +851,135 @@ button svg {
   font-weight: 700;
 }
 
+.na-list-row {
+  flex-wrap: wrap;
+}
+
+.na-row-main {
+  min-width: 220px;
+}
+
+.na-row-main strong,
+.na-row-main span {
+  display: block;
+}
+
+.na-row-main span {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.na-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.na-row-actions form {
+  margin: 0;
+}
+
+.na-row-edit,
+.na-row-delete,
+.na-row-actions .copy-text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.na-row-edit {
+  color: #176c5a;
+  background: #edf7f3;
+  border: 1px solid #c7ddd7;
+}
+
+.na-row-delete {
+  color: #a3412d;
+  background: #fff0ec;
+  border: 1px solid #efc4b9;
+}
+
+.na-copy-selector {
+  position: relative;
+}
+
+.na-copy-selector > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 10px 13px;
+  color: #176c5a;
+  background: white;
+  border: 1px solid #bcd8d0;
+  border-radius: 10px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.na-copy-selector-body {
+  position: absolute;
+  z-index: 25;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(390px, 88vw);
+  padding: 18px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 18px 55px #173c3330;
+}
+
+.na-copy-checks {
+  display: grid;
+  gap: 7px;
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.na-copy-checks legend {
+  padding: 0 5px;
+  color: #55645e;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.na-copy-checks label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px;
+  border-radius: 8px;
+  background: #f5f8f6;
+}
+
+.na-copy-checks label.disabled {
+  opacity: 0.55;
+}
+
+.na-copy-checks small,
+.na-copy-message {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.na-copy-message {
+  margin: 10px 0 0;
+}
+
 @media (max-width: 680px) {
   .topbar {
     height: 56px;
@@ -934,6 +1063,36 @@ button svg {
   .copy-text-message {
     right: auto;
     left: 0;
+  }
+
+  .na-list-row {
+    align-items: flex-start;
+  }
+
+  .na-row-main {
+    flex-basis: calc(100% - 75px);
+  }
+
+  .na-row-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .na-row-actions .copy-text-control,
+  .na-row-actions form,
+  .na-row-edit,
+  .na-row-delete,
+  .na-row-actions .copy-text-button {
+    width: 100%;
+  }
+
+  .na-copy-selector-body {
+    position: fixed;
+    inset: 70px 12px auto;
+    width: auto;
+    max-height: calc(100vh - 160px);
+    overflow: auto;
   }
 
   .page-intro.actions-only {
