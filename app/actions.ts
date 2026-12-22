@@ -2,53 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
-import { actions, followTasks, meetingNotes, meetings, members, projectMembers, projects, settings } from "@/db/schema";
+import { followTasks, meetingNotes, meetings, members, projectMembers, projects, settings } from "@/db/schema";
 import { and, asc, eq, ne } from "drizzle-orm";
 import { createGoogleCalendarEvent, deleteGoogleCalendarEvent, updateGoogleCalendarEvent } from "@/lib/google-calendar";
 import { requireNexusSession } from "@/lib/nexus-auth";
 import { createMeeting, syncMeeting } from "@/lib/meeting-scheduling";
 
 const value = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
-const selectedMemberIds = (form: FormData) => [...new Set([
-  ...form.getAll("memberIds"),
-  form.get("memberId"),
-].map(Number).filter(Boolean))];
-
-const normalizeMemberName = (name: string) => name
-  .normalize("NFKC")
-  .replace(/\s/g, "")
-  .replace(/[ァ-ヶ]/g, character => String.fromCharCode(character.charCodeAt(0) - 0x60));
-
-const defaultNaOwnerByMember: Record<string, string> = {
-  かずよ: "奥歯",
-  なすら: "奥歯",
-  あふち: "おべんじょ",
-  がるち: "おべんじょ",
-  ののか: "ぼるで",
-  ふぃー: "ぼるで",
-  こっしー: "ティーバー",
-  おぱんちゅ: "ティーバー",
-  おーた: "カタナ",
-  むった: "カタナ",
-  わーす: "ハム",
-  えらー: "ハム",
-  あとも: "あかね",
-  はふ: "あかね",
-  きさき: "血反吐",
-  じゅんた: "血反吐",
-  いお: "血反吐",
-};
-
-async function naOwnersForMembers(memberIds: number[], fallbackOwner: string) {
-  const traineeMembers = await getDb().select({ id: members.id, name: members.name })
-    .from(members).where(eq(members.category, "研修生"));
-  const allSelected = traineeMembers.length > 0 && traineeMembers.every(member => memberIds.includes(member.id));
-  return new Map(memberIds.map(memberId => {
-    const member = traineeMembers.find(item => item.id === memberId);
-    const defaultOwner = member ? defaultNaOwnerByMember[normalizeMemberName(member.name)] : undefined;
-    return [memberId, allSelected && defaultOwner ? defaultOwner : fallbackOwner];
-  }));
-}
 
 export async function addMember(form: FormData) {
   await requireNexusSession();
@@ -107,28 +67,6 @@ export async function cancelMeeting(form: FormData) {
     .orderBy(asc(meetings.scheduledAt));
   const nextMeetingAt = remaining.find(item => item.scheduledAt.slice(0, 10) >= today)?.scheduledAt.slice(0, 10) ?? null;
   await db.update(members).set({ nextMeetingAt }).where(eq(members.id, meeting.memberId));
-  revalidatePath("/");
-}
-
-export async function addAction(form: FormData) {
-  await requireNexusSession();
-  const memberIds = selectedMemberIds(form);
-  const content = value(form, "content");
-  if (!memberIds.length || !content) throw new Error("メンバーと内容は必須です");
-  const assigneeName = value(form, "assigneeName");
-  const ownerByMember = await naOwnersForMembers(memberIds, assigneeName);
-  const createdAt = new Date().toISOString();
-  const db = getDb();
-  for (let index = 0; index < memberIds.length; index += 8) {
-    await db.insert(actions).values(memberIds.slice(index, index + 8).map(memberId => ({
-      memberId,
-      content,
-      assigneeType: value(form, "assigneeType"),
-      assigneeName: ownerByMember.get(memberId) || assigneeName,
-      dueAt: value(form, "dueAt") || null,
-      createdAt,
-    })));
-  }
   revalidatePath("/");
 }
 
@@ -198,26 +136,6 @@ export async function updateOwnOperatorProfile(form: FormData) {
     avatarEmoji: value(form, "avatarEmoji"),
     challenges: value(form, "strengths"),
   }).where(eq(members.id, profile.id));
-  revalidatePath("/");
-}
-
-export async function addFollowTask(form: FormData) {
-  const operatorName = await requireNexusSession();
-  const memberIds = selectedMemberIds(form);
-  const content = value(form, "content");
-  if (!memberIds.length || !content) throw new Error("対象メンバーと対応内容は必須です");
-  const fallbackOwner = value(form, "operator") || operatorName;
-  const ownerByMember = await naOwnersForMembers(memberIds, fallbackOwner);
-  const createdAt = new Date().toISOString();
-  const db = getDb();
-  for (let index = 0; index < memberIds.length; index += 8) {
-    await db.insert(followTasks).values(memberIds.slice(index, index + 8).map(memberId => ({
-      memberId, operator: ownerByMember.get(memberId) || fallbackOwner, content,
-      scheduledAt: value(form, "scheduledAt") || null, kind: value(form, "kind") || "通常フォロー",
-      status: value(form, "status") || "未対応", projectId: Number(value(form, "projectId")) || null,
-      memo: value(form, "memo"), createdAt,
-    })));
-  }
   revalidatePath("/");
 }
 
