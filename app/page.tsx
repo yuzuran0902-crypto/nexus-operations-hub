@@ -59,6 +59,7 @@ import { MemberMultiSelect } from "@/components/member-multi-select";
 import { splitNaContent } from "@/lib/na";
 import { NativeSubmitForm } from "@/components/native-submit-form";
 import { NaImageField } from "@/components/na-image-field";
+import { CopyTextButton } from "@/components/copy-text-button";
 
 export const dynamic = "force-dynamic";
 const labels: Record<string, string> = {
@@ -175,6 +176,11 @@ function groupActionRows(rows: ActionRow[]) {
     if (!item.members.includes(member.name)) item.members.push(member.name);
     if (!item.assignees.includes(action.assigneeName))
       item.assignees.push(action.assigneeName);
+    if (action.resultText || action.resultUrl || action.resultImageUrl) {
+      item.resultText = action.resultText;
+      item.resultUrl = action.resultUrl;
+      item.resultImageUrl = action.resultImageUrl;
+    }
     grouped.set(key, item);
   };
 
@@ -242,6 +248,89 @@ function groupActionRows(rows: ActionRow[]) {
     });
   }
   return [...grouped.values()];
+}
+
+function splitActionsForOperator(
+  groups: GroupedAction[],
+  rows: ActionRow[],
+  operatorName: string,
+) {
+  const rowById = new Map(rows.map((row) => [row.action.id, row]));
+  return groups.flatMap((group) => {
+    const byMember = new Map<number, ActionRow[]>();
+    for (const id of group.ids) {
+      const row = rowById.get(id);
+      if (!row || row.action.assigneeName !== operatorName) continue;
+      const memberRows = byMember.get(row.member.id) ?? [];
+      memberRows.push(row);
+      byMember.set(row.member.id, memberRows);
+    }
+    return [...byMember.values()].map((memberRows) => {
+      let resultSource = memberRows[0].action;
+      for (const { action } of memberRows) {
+        if (action.resultText || action.resultUrl || action.resultImageUrl)
+          resultSource = action;
+      }
+      const member = memberRows[0].member;
+      return {
+        ...group,
+        key: `${group.key}|member:${member.id}`,
+        ids: memberRows.map(({ action }) => action.id),
+        members: [member.name],
+        assignees: [operatorName],
+        status: resultSource.status,
+        resultText: resultSource.resultText,
+        resultUrl: resultSource.resultUrl,
+        resultImageUrl: resultSource.resultImageUrl,
+      };
+    });
+  });
+}
+
+function formatMeetingNotesForDiscord(
+  rows: {
+    note: typeof meetingNotes.$inferSelect;
+    member: typeof members.$inferSelect;
+  }[],
+) {
+  if (!rows.length) return "";
+  const records = rows.map(({ note, member }) =>
+    [
+      `■ ${note.heldAt.replaceAll("-", "/")} ${member.name}`,
+      `記録者：${note.recorder || "未設定"}`,
+      note.recentState && `最近の状況：\n${note.recentState}`,
+      note.topics && `話した内容：\n${note.topics}`,
+      note.concerns && `課題・悩み：\n${note.concerns}`,
+      note.positives && `良かった点：\n${note.positives}`,
+      note.memberAction && `今後のアクション（本人）：\n${note.memberAction}`,
+      note.operatorAction && `今後のアクション（担当）：\n${note.operatorAction}`,
+      note.otherNote && `メモ：\n${note.otherNote}`,
+      note.externalUrl && `外部リンク：${note.externalUrl}`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  );
+  return ["【1on1記録まとめ】", ...records].join("\n\n");
+}
+
+function formatNaResultsForDiscord(items: GroupedAction[], scope: string) {
+  const results = items
+    .filter((item) => item.resultText || item.resultUrl || item.resultImageUrl)
+    .map((item) =>
+      [
+        `■ ${item.title}`,
+        `対象：${item.members.join("・")}`,
+        `担当：${item.assignees.join("・")}`,
+        item.resultText && `成果：\n${item.resultText}`,
+        item.resultUrl && `成果リンク：${item.resultUrl}`,
+        item.resultImageUrl && `成果画像：${item.resultImageUrl}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+  return results.length
+    ? [`【NA成果まとめ（${scope}）】`, ...results].join("\n\n")
+    : "";
 }
 function compactNames(names: string[]) {
   return names.length > 4
@@ -705,7 +794,8 @@ export default async function Home({
       ].includes(p.tab)
         ? p.tab
         : "members",
-    dashboardScope = p.scope === "all" ? "all" : "mine";
+    dashboardScope = p.scope === "all" ? "all" : "mine",
+    actionScope = p.scope === "all" ? "all" : "mine";
   const projectQ =
       typeof p.projectQ === "string" ? p.projectQ.trim().toLowerCase() : "",
     projectStatus = typeof p.projectStatus === "string" ? p.projectStatus : "",
@@ -803,18 +893,33 @@ export default async function Home({
     (x) => x.meeting.scheduledAt.slice(0, 10) <= weekEndKey,
   );
   const groupedAllActions = groupActionRows(ats),
+    groupedMineActions = splitActionsForOperator(
+      groupedAllActions,
+      ats,
+      user.displayName,
+    ),
+    shownActions =
+      actionScope === "mine" ? groupedMineActions : groupedAllActions,
     groupedOpenActions = groupedAllActions.filter(
+      (item) => item.status !== "完了",
+    ),
+    groupedOpenMineActions = groupedMineActions.filter(
       (item) => item.status !== "完了",
     ),
     groupedDashboardActions =
       dashboardScope === "mine"
-        ? groupedOpenActions.filter((item) =>
-            item.assignees.includes(user.displayName),
-          )
+        ? groupedOpenMineActions
         : groupedOpenActions;
   const selectedMember = ms.find((m) => m.id === Number(p.member)),
     selectedProject = ps.find((x) => x.project.id === Number(p.project)),
-    selectedAction = groupedAllActions.find((item) => item.key === p.na);
+    selectedAction =
+      shownActions.find((item) => item.key === p.na) ??
+      groupedAllActions.find((item) => item.key === p.na);
+  const meetingNotesCopyText = formatMeetingNotesForDiscord(nts);
+  const naResultsCopyText = formatNaResultsForDiscord(
+    shownActions,
+    actionScope === "mine" ? "自分の担当" : "全体",
+  );
   const memberSelect = (name = "memberId", selected?: number) => (
     <label className="field">
       <span>対象メンバー</span>
@@ -1267,7 +1372,7 @@ export default async function Home({
                       ? "自分が担当する未完了NA"
                       : "準運営全体の未完了NA"
                   }
-                  href="/?view=actions"
+                  href={`/?view=actions&scope=${dashboardScope}`}
                 >
                   {groupedDashboardActions.slice(0, 4).map((item) => (
                     <Row
@@ -1275,7 +1380,7 @@ export default async function Home({
                       title={item.title}
                       sub={`対象 ${compactNames(item.members)} · 担当 ${compactNames(item.assignees)} · 期限 ${fmt(item.dueAt)}`}
                       badge={item.status}
-                      href={`/?view=actions&na=${encodeURIComponent(item.key)}`}
+                      href={`/?view=actions&scope=${dashboardScope}&na=${encodeURIComponent(item.key)}`}
                     />
                   ))}
                 </Panel>
@@ -1508,9 +1613,16 @@ export default async function Home({
           {view === "notes" && (
             <>
               <Intro title="面談記録">
-                <FormBox label="記録を作成" action={addMeetingNote}>
-                  {noteFields()}
-                </FormBox>
+                <div className="intro-actions">
+                  <CopyTextButton
+                    text={meetingNotesCopyText}
+                    label="1on1記録をまとめてコピー"
+                    emptyLabel="コピーできる1on1記録がありません"
+                  />
+                  <FormBox label="記録を作成" action={addMeetingNote}>
+                    {noteFields()}
+                  </FormBox>
+                </div>
               </Intro>
               <section className="timeline">
                 {nts.length ? (
@@ -1585,7 +1697,7 @@ export default async function Home({
             <>
               <a
                 className="page-back-arrow top"
-                href="/?view=actions"
+                href={`/?view=actions&scope=${actionScope}`}
                 aria-label="NA一覧に戻る"
                 title="NA一覧に戻る"
               >
@@ -1616,6 +1728,11 @@ export default async function Home({
                     type="hidden"
                     name="legacyGroups"
                     value={JSON.stringify(selectedAction.legacyGroups ?? [])}
+                  />
+                  <input
+                    type="hidden"
+                    name="splitForMember"
+                    value={actionScope === "mine" ? "1" : "0"}
                   />
                   <Field
                     label="タスク名"
@@ -1696,7 +1813,11 @@ export default async function Home({
                     className="danger-button"
                     pendingLabel="削除中…"
                     successLabel="NAを削除しました"
-                    confirmMessage="このNAを削除しますか？対象研修生全員から削除されます。"
+                    confirmMessage={
+                      actionScope === "mine"
+                        ? `このNAを${selectedAction.members[0]}から削除しますか？`
+                        : "このNAを削除しますか？対象研修生全員から削除されます。"
+                    }
                   >
                     <Trash2 size={17} />
                     NAを削除
@@ -1705,7 +1826,7 @@ export default async function Home({
               </section>
               <a
                 className="page-back-arrow bottom"
-                href="/?view=actions"
+                href={`/?view=actions&scope=${actionScope}`}
                 aria-label="NA一覧に戻る"
                 title="NA一覧に戻る"
               >
@@ -1716,17 +1837,40 @@ export default async function Home({
 
           {view === "actions" && !selectedAction && (
             <>
-              <Intro title="NA一覧">{quickAction}</Intro>
+              <Intro title="NA一覧">
+                <div className="na-list-toolbar">
+                  <div className="scope-switch" aria-label="NA表示範囲">
+                    <a
+                      className={actionScope === "mine" ? "active" : ""}
+                      href="/?view=actions&scope=mine"
+                    >
+                      自分の担当
+                    </a>
+                    <a
+                      className={actionScope === "all" ? "active" : ""}
+                      href="/?view=actions&scope=all"
+                    >
+                      全体
+                    </a>
+                  </div>
+                  <CopyTextButton
+                    text={naResultsCopyText}
+                    label="成果をまとめてコピー"
+                    emptyLabel="この範囲にはコピーできる成果がありません"
+                  />
+                  {quickAction}
+                </div>
+              </Intro>
               <section className="panel list-panel">
-                {groupedAllActions.length ? (
-                  groupedAllActions.map((item) => (
+                {shownActions.length ? (
+                  shownActions.map((item) => (
                     <Row
                       key={item.key}
                       title={item.title}
                       sub={`対象 ${compactNames(item.members)} · 担当 ${compactNames(item.assignees)} · 期限 ${fmt(item.dueAt)}${item.resultText || item.resultUrl || item.resultImageUrl ? " · 成果あり" : ""}`}
                       badge={item.status}
                       tone={item.status === "完了" ? "mint" : "slate"}
-                      href={`/?view=actions&na=${encodeURIComponent(item.key)}`}
+                      href={`/?view=actions&scope=${actionScope}&na=${encodeURIComponent(item.key)}`}
                     />
                   ))
                 ) : (

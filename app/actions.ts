@@ -313,6 +313,10 @@ export async function updateNa(form: FormData) {
   if (!ids.length || !title) throw new Error("NAとタスク名を確認してください");
   const details = value(form, "details");
   const normalizedGroupId = await normalizeLegacySiblings(form, ids);
+  const memberGroupId =
+    value(form, "splitForMember") === "1"
+      ? `member-${crypto.randomUUID()}`
+      : normalizedGroupId;
   const previous = await getDb()
     .select({ resultImageUrl: actions.resultImageUrl })
     .from(actions)
@@ -321,7 +325,7 @@ export async function updateNa(form: FormData) {
   await getDb()
     .update(actions)
     .set({
-      ...(normalizedGroupId ? { groupId: normalizedGroupId } : {}),
+      ...(memberGroupId ? { groupId: memberGroupId } : {}),
       title,
       details,
       content: details || title,

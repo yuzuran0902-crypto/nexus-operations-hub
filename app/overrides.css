@@ -810,6 +810,47 @@ button svg {
   box-shadow: inset 0 0 0 2px #7db7a8;
 }
 
+.intro-actions,
+.na-list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.copy-text-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.copy-text-button {
+  color: #176c5a;
+  background: white;
+  border: 1px solid #bcd8d0;
+}
+
+.copy-text-button:hover {
+  background: #edf7f3;
+}
+
+.copy-text-message {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 7px);
+  right: 0;
+  width: max-content;
+  max-width: min(320px, 80vw);
+  padding: 9px 11px;
+  color: white;
+  background: #173c33;
+  border-radius: 9px;
+  box-shadow: 0 8px 24px #173c3333;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 @media (max-width: 680px) {
   .topbar {
     height: 56px;
@@ -873,6 +914,26 @@ button svg {
 
   .page-intro > * {
     width: 100%;
+  }
+
+  .intro-actions,
+  .na-list-toolbar {
+    align-items: stretch;
+  }
+
+  .intro-actions > *,
+  .na-list-toolbar > *,
+  .copy-text-button {
+    width: 100%;
+  }
+
+  .copy-text-control {
+    display: block;
+  }
+
+  .copy-text-message {
+    right: auto;
+    left: 0;
   }
 
   .page-intro.actions-only {
