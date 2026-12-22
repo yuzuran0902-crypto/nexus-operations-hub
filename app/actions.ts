@@ -14,6 +14,42 @@ const selectedMemberIds = (form: FormData) => [...new Set([
   form.get("memberId"),
 ].map(Number).filter(Boolean))];
 
+const normalizeMemberName = (name: string) => name
+  .normalize("NFKC")
+  .replace(/\s/g, "")
+  .replace(/[ァ-ヶ]/g, character => String.fromCharCode(character.charCodeAt(0) - 0x60));
+
+const defaultNaOwnerByMember: Record<string, string> = {
+  かずよ: "奥歯",
+  なすら: "奥歯",
+  あふち: "おべんじょ",
+  がるち: "おべんじょ",
+  ののか: "ぼるで",
+  ふぃー: "ぼるで",
+  こっしー: "ティーバー",
+  おぱんちゅ: "ティーバー",
+  おーた: "カタナ",
+  むった: "カタナ",
+  わーす: "ハム",
+  えらー: "ハム",
+  あとも: "あかね",
+  はふ: "あかね",
+  きさき: "血反吐",
+  じゅんた: "血反吐",
+  いお: "血反吐",
+};
+
+async function naOwnersForMembers(memberIds: number[], fallbackOwner: string) {
+  const traineeMembers = await getDb().select({ id: members.id, name: members.name })
+    .from(members).where(eq(members.category, "研修生"));
+  const allSelected = traineeMembers.length > 0 && traineeMembers.every(member => memberIds.includes(member.id));
+  return new Map(memberIds.map(memberId => {
+    const member = traineeMembers.find(item => item.id === memberId);
+    const defaultOwner = member ? defaultNaOwnerByMember[normalizeMemberName(member.name)] : undefined;
+    return [memberId, allSelected && defaultOwner ? defaultOwner : fallbackOwner];
+  }));
+}
+
 export async function addMember(form: FormData) {
   await requireNexusSession();
   const name = value(form, "name");
@@ -79,12 +115,14 @@ export async function addAction(form: FormData) {
   const memberIds = selectedMemberIds(form);
   const content = value(form, "content");
   if (!memberIds.length || !content) throw new Error("メンバーと内容は必須です");
+  const assigneeName = value(form, "assigneeName");
+  const ownerByMember = await naOwnersForMembers(memberIds, assigneeName);
   const createdAt = new Date().toISOString();
   await getDb().insert(actions).values(memberIds.map(memberId => ({
     memberId,
     content,
     assigneeType: value(form, "assigneeType"),
-    assigneeName: value(form, "assigneeName"),
+    assigneeName: ownerByMember.get(memberId) || assigneeName,
     dueAt: value(form, "dueAt") || null,
     createdAt,
   })));
@@ -165,9 +203,11 @@ export async function addFollowTask(form: FormData) {
   const memberIds = selectedMemberIds(form);
   const content = value(form, "content");
   if (!memberIds.length || !content) throw new Error("対象メンバーと対応内容は必須です");
+  const fallbackOwner = value(form, "operator") || operatorName;
+  const ownerByMember = await naOwnersForMembers(memberIds, fallbackOwner);
   const createdAt = new Date().toISOString();
   await getDb().insert(followTasks).values(memberIds.map(memberId => ({
-    memberId, operator: value(form, "operator") || operatorName, content,
+    memberId, operator: ownerByMember.get(memberId) || fallbackOwner, content,
     scheduledAt: value(form, "scheduledAt") || null, kind: value(form, "kind") || "通常フォロー",
     status: value(form, "status") || "未対応", projectId: Number(value(form, "projectId")) || null,
     memo: value(form, "memo"), createdAt,
