@@ -3,6 +3,7 @@ import { ArrowLeft, Plus } from "lucide-react";
 import { followTasks, meetings, members, projects } from "@/db/schema";
 import { GoogleCalendarIcon } from "@/components/google-calendar-icon";
 import { SubmitFeedback } from "@/components/submit-feedback";
+import { operatorEmoji } from "@/lib/operator-emoji";
 import { addProject } from "./actions";
 
 const meetingTypes = ["定例", "通常", "重要"];
@@ -49,6 +50,7 @@ type Props = {
   tasks: { task: typeof followTasks.$inferSelect; member: typeof members.$inferSelect; project: typeof projects.$inferSelect | null }[];
   projects: { project: typeof projects.$inferSelect; lead: typeof members.$inferSelect }[];
   members: typeof members.$inferSelect[];
+  operators: typeof members.$inferSelect[];
   now: string;
   monthKey: string;
   currentMonth: string;
@@ -59,7 +61,7 @@ type Props = {
   ownerName: string;
 };
 
-export function CalendarView({ meetings: meetingRows, tasks, projects: projectRows, members: traineeMembers, now, monthKey, currentMonth, selectedDate, showMeetings, showEvents, googleConnected, ownerName }: Props) {
+export function CalendarView({ meetings: meetingRows, tasks, projects: projectRows, members: traineeMembers, operators, now, monthKey, currentMonth, selectedDate, showMeetings, showEvents, googleConnected, ownerName }: Props) {
   const [year, month] = monthKey.split("-").map(Number);
   const days = new Date(year, month, 0).getDate();
   const offset = monthDistance(currentMonth, monthKey);
@@ -68,6 +70,7 @@ export function CalendarView({ meetings: meetingRows, tasks, projects: projectRo
   const filterHref = (meetingFlag: boolean, eventFlag: boolean) => `/?view=calendar&calendarMonth=${monthKey}${meetingFlag ? "" : "&hideMeetings=1"}${eventFlag ? "" : "&hideEvents=1"}`;
   const dayHref = (date: string) => `/?view=calendar&calendarMonth=${monthKey}&newDate=${date}${flags}#calendar-actions`;
   const selectedDay = selectedDate ? Number(selectedDate.slice(8, 10)) : null;
+  const operatorEmojis = Object.fromEntries(operators.map(operator => [operator.name, operatorEmoji(operator.name, operator.avatarEmoji)]));
 
   return <section className="calendar-page">
     <div className="month-nav">
@@ -120,8 +123,8 @@ export function CalendarView({ meetings: meetingRows, tasks, projects: projectRo
         const classes = ["day", key === now ? "today" : "", key === selectedDate ? "selected" : ""].filter(Boolean).join(" ");
         return <div className={classes} key={day}>
           <a className="day-add" href={dayHref(key)} aria-label={`${month}月${day}日に予定を追加`}>{day}</a>
-          {showMeetings && scheduledMeetings.map(item => <a href="/?view=meetings" className={`event meeting-${meetingTone(item.meeting.meetingType)}`} key={`m${item.meeting.id}`}><span className="event-title">{item.member.name}</span><small title={`担当：${item.meeting.owner}`}>{item.meeting.owner}</small></a>)}
-          {showMeetings && oneOnOneTasks.map(item => <a href="/?view=meetings" className="event follow-event" key={`f${item.task.id}`}><span className="event-title">{item.member.name}</span><small title={`担当：${item.task.operator}`}>{item.task.operator}</small></a>)}
+          {showMeetings && scheduledMeetings.map(item => <a href="/?view=meetings" className={`event meeting-${meetingTone(item.meeting.meetingType)}`} key={`m${item.meeting.id}`}><span className="event-title">{item.member.name}</span><small className="event-owner" title={`担当：${item.meeting.owner}`}><span className="event-owner-name">{item.meeting.owner}</span><span className="event-owner-emoji">{operatorEmojis[item.meeting.owner] || operatorEmoji(item.meeting.owner)}</span></small></a>)}
+          {showMeetings && oneOnOneTasks.map(item => <a href="/?view=meetings" className="event follow-event" key={`f${item.task.id}`}><span className="event-title">{item.member.name}</span><small className="event-owner" title={`担当：${item.task.operator}`}><span className="event-owner-name">{item.task.operator}</span><span className="event-owner-emoji">{operatorEmojis[item.task.operator] || operatorEmoji(item.task.operator)}</span></small></a>)}
           {showEvents && eventProjects.map(item => <a className={`event ${item.project.eventType === "外部イベント" ? "external-event" : "project-event"}`} href={`/?view=projects&project=${item.project.id}`} key={`p${item.project.id}`}><span className="event-title">{item.project.name}</span><small>{item.project.eventAudience === "NEXUS全体" ? "NEXUS全体" : item.lead.name}</small></a>)}
         </div>;
       })}

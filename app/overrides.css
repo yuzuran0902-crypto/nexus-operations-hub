@@ -363,6 +363,10 @@ button svg {
   min-width: 0;
 }
 
+.event-owner-emoji {
+  display: none;
+}
+
 .event.meeting-regular,
 .meeting-legend .meeting-regular,
 .meeting-type.meeting-regular {
@@ -817,6 +821,16 @@ button svg {
   .calendar-grid .event small {
     margin-top: 2px;
     font-size: 9px;
+  }
+
+  .calendar-grid .event-owner-name {
+    display: none;
+  }
+
+  .calendar-grid .event-owner-emoji {
+    display: block;
+    font-size: 12px;
+    line-height: 1.1;
   }
 
   .meeting-legend {
