@@ -1004,6 +1004,47 @@ button svg {
   margin: 10px 0 0;
 }
 
+.one-on-one-destination-fields {
+  margin: 0 0 14px;
+  padding: 13px;
+  background: #f2f7f5;
+  border: 1px solid #d8e7e1;
+  border-radius: 11px;
+}
+
+.one-on-one-destination-fields p,
+.field-help {
+  margin: 0 0 10px;
+  color: #5d6c66;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.one-on-one-destination-fields .field {
+  margin-bottom: 0;
+}
+
+.unscheduled-one-on-one {
+  flex-wrap: wrap;
+}
+
+.unscheduled-one-on-one > form {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 130px minmax(220px, 1fr) auto;
+  gap: 7px;
+  margin-top: 4px;
+}
+
+.unscheduled-one-on-one select,
+.unscheduled-one-on-one input {
+  min-height: 40px;
+  padding: 8px 10px;
+  background: white;
+  border: 1px solid #d4dfdb;
+  border-radius: 9px;
+}
+
 @media (max-width: 680px) {
   .topbar {
     height: 56px;
@@ -1130,6 +1171,10 @@ button svg {
     width: auto;
     max-height: calc(100vh - 160px);
     overflow: auto;
+  }
+
+  .unscheduled-one-on-one > form {
+    grid-template-columns: 1fr;
   }
 
   .page-intro.actions-only {

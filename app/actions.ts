@@ -306,12 +306,68 @@ async function removeStoredNaImages(urls: string[]) {
   );
 }
 
+async function moveNaToUnscheduledOneOnOne(
+  ids: number[],
+  overrides?: { title?: string; details?: string; assigneeName?: string },
+) {
+  const db = getDb();
+  const rows = await db.select().from(actions).where(inArray(actions.id, ids));
+  if (!rows.length) throw new Error("移動するNAが見つかりません");
+  const byMember = new Map<number, (typeof rows)[number]>();
+  for (const row of rows) if (!byMember.has(row.memberId)) byMember.set(row.memberId, row);
+  const now = new Date().toISOString();
+  const statements = [...byMember.values()].map((row) => {
+    const title = overrides?.title || row.title || row.content;
+    const details = overrides?.details ?? row.details;
+    const content = [title, details].filter(Boolean).join("\n");
+    const resultMemo = [
+      "NAから1on1設定",
+      row.resultText && `成果：${row.resultText}`,
+      row.resultUrl && `成果リンク：${row.resultUrl}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    return db.insert(followTasks).values({
+      memberId: row.memberId,
+      operator: overrides?.assigneeName || row.assigneeName,
+      content,
+      scheduledAt: null,
+      kind: "1on1",
+      status: "未対応",
+      projectId: null,
+      memo: resultMemo,
+      createdAt: now,
+    });
+  });
+  const batchStatements = [
+    ...statements,
+    db.delete(actions).where(inArray(actions.id, ids)),
+  ];
+  await db.batch(
+    batchStatements as unknown as [
+      (typeof batchStatements)[number],
+      ...(typeof batchStatements)[number][],
+    ],
+  );
+  await removeStoredNaImages(rows.map((row) => row.resultImageUrl));
+}
+
 export async function updateNa(form: FormData) {
   await requireNexusSession();
   const ids = actionIds(form);
   const title = value(form, "title");
   if (!ids.length || !title) throw new Error("NAとタスク名を確認してください");
   const details = value(form, "details");
+  const status = value(form, "status") || "未着手";
+  if (status === "1on1設定") {
+    await moveNaToUnscheduledOneOnOne(ids, {
+      title,
+      details,
+      assigneeName: value(form, "assigneeName") || "未割当",
+    });
+    revalidatePath("/");
+    return;
+  }
   const normalizedGroupId = await normalizeLegacySiblings(form, ids);
   const memberGroupId =
     value(form, "splitForMember") === "1"
@@ -331,7 +387,7 @@ export async function updateNa(form: FormData) {
       content: details || title,
       assigneeName: value(form, "assigneeName") || "未割当",
       dueAt: value(form, "dueAt") || null,
-      status: value(form, "status") || "未着手",
+      status,
       resultText: value(form, "resultText"),
       resultUrl: value(form, "resultUrl"),
       resultImageUrl,
@@ -351,8 +407,17 @@ export async function updateNaStatus(form: FormData) {
   const ids = actionIds(form);
   const status = value(form, "status");
   if (!ids.length) throw new Error("更新するNAが見つかりません");
-  if (!["未着手", "未対応", "対応中", "完了", "保留"].includes(status))
+  if (
+    !["未着手", "未対応", "対応中", "完了", "保留", "1on1設定"].includes(
+      status,
+    )
+  )
     throw new Error("対応状況を確認してください");
+  if (status === "1on1設定") {
+    await moveNaToUnscheduledOneOnOne(ids);
+    revalidatePath("/");
+    return;
+  }
   await getDb()
     .update(actions)
     .set({ status, updatedAt: new Date().toISOString() })
@@ -400,6 +465,37 @@ export async function updateFollowTask(form: FormData) {
     .update(followTasks)
     .set({ status: value(form, "status") })
     .where(eq(followTasks.id, id));
+  revalidatePath("/");
+}
+
+export async function scheduleFollowOneOnOne(form: FormData) {
+  await requireNexusSession();
+  const id = Number(value(form, "id"));
+  const scheduledAt = value(form, "scheduledAt");
+  if (!id || !scheduledAt) throw new Error("1on1と予定日時を確認してください");
+  const db = getDb();
+  const task = await db
+    .select()
+    .from(followTasks)
+    .where(eq(followTasks.id, id))
+    .get();
+  if (!task || task.kind !== "1on1")
+    throw new Error("日程未確定の1on1が見つかりません");
+  await db.batch([
+    db.insert(meetings).values({
+      memberId: task.memberId,
+      owner: task.operator,
+      meetingType: value(form, "meetingType") || "定例",
+      scheduledAt,
+      note: [task.content, task.memo].filter(Boolean).join("\n"),
+      createdAt: new Date().toISOString(),
+    }),
+    db.delete(followTasks).where(eq(followTasks.id, id)),
+    db
+      .update(members)
+      .set({ nextMeetingAt: scheduledAt.slice(0, 10) })
+      .where(eq(members.id, task.memberId)),
+  ]);
   revalidatePath("/");
 }
 

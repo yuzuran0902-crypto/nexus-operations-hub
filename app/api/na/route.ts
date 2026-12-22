@@ -23,7 +23,10 @@ export async function POST(request: Request) {
   try {
     const form = await request.formData();
     await createNa(form, String(form.get("naMode")) === "follow" ? "follow" : "action");
-    destination.searchParams.set("saved", "na");
+    destination.searchParams.set(
+      "saved",
+      String(form.get("naDestination")) === "1on1設定" ? "meeting" : "na",
+    );
   } catch (error) {
     console.error("Failed to create NA", error);
     if (error instanceof Error && error.message === "ログインが必要です") {

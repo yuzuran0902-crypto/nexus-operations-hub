@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { actions, followTasks, members } from "@/db/schema";
+import { actions, followTasks, meetings, members } from "@/db/schema";
 import { requireNexusSession } from "@/lib/nexus-auth";
 
 const value = (form: FormData, key: string) =>
@@ -96,6 +96,69 @@ export async function createNa(form: FormData, mode: "action" | "follow") {
     : new Date(submittedAt).toISOString();
   const groupId = submittedGroupId || crypto.randomUUID();
   const db = getDb();
+
+  if (mode === "action" && value(form, "naDestination") === "1on1設定") {
+    const scheduledAt = value(form, "scheduledAt");
+    const note = [title, details].filter(Boolean).join("\n");
+    if (scheduledAt) {
+      const existing = await db
+        .select({ id: meetings.id })
+        .from(meetings)
+        .where(eq(meetings.createdAt, createdAt))
+        .limit(1);
+      if (existing.length) return;
+      const statements = memberIds.flatMap((memberId) => [
+        db.insert(meetings).values({
+          memberId,
+          owner: ownerByMember.get(memberId) || fallbackOwner,
+          meetingType: value(form, "meetingType") || "定例",
+          scheduledAt,
+          note,
+          createdAt,
+        }),
+        db
+          .update(members)
+          .set({ nextMeetingAt: scheduledAt.slice(0, 10) })
+          .where(eq(members.id, memberId)),
+      ]);
+      if (statements.length)
+        await db.batch(
+          statements as [
+            (typeof statements)[number],
+            ...(typeof statements)[number][],
+          ],
+        );
+      return;
+    }
+
+    const existing = await db
+      .select({ id: followTasks.id })
+      .from(followTasks)
+      .where(eq(followTasks.createdAt, createdAt))
+      .limit(1);
+    if (existing.length) return;
+    const statements = memberIds.map((memberId) =>
+      db.insert(followTasks).values({
+        memberId,
+        operator: ownerByMember.get(memberId) || fallbackOwner,
+        content: note,
+        scheduledAt: null,
+        kind: "1on1",
+        status: "未対応",
+        projectId: null,
+        memo: "NAから1on1設定",
+        createdAt,
+      }),
+    );
+    if (statements.length)
+      await db.batch(
+        statements as [
+          (typeof statements)[number],
+          ...(typeof statements)[number][],
+        ],
+      );
+    return;
+  }
 
   if (mode === "follow") {
     const existing = await db

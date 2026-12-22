@@ -39,6 +39,7 @@ import {
   cancelMeeting,
   deleteNa,
   syncMeetingToGoogle,
+  scheduleFollowOneOnOne,
   syncProjectToGoogle,
   updateNa,
   updateNaStatus,
@@ -62,6 +63,7 @@ import { NativeSubmitForm } from "@/components/native-submit-form";
 import { NaImageField } from "@/components/na-image-field";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { NaCopySelector } from "@/components/na-copy-selector";
+import { NaDestinationFields } from "@/components/na-destination-fields";
 
 export const dynamic = "force-dynamic";
 const labels: Record<string, string> = {
@@ -1040,6 +1042,7 @@ export default async function Home({
     <FormBox compact label="NA" action="/api/na">
       <input type="hidden" name="naMode" value="action" />
       {memberMultiSelect()}
+      <NaDestinationFields />
       <Field label="タスク名" name="title" required />
       <Area label="タスクの内容" name="details" />
       <input type="hidden" name="assigneeType" value="運営" />
@@ -1089,6 +1092,7 @@ export default async function Home({
     <FormBox compact label="NA" action="/api/na">
       <input type="hidden" name="naMode" value="action" />
       {memberMultiSelect()}
+      <NaDestinationFields />
       <Field label="タスク名" name="title" required />
       <Area label="タスクの内容" name="details" />
       <input type="hidden" name="assigneeType" value="運営" />
@@ -1545,13 +1549,33 @@ export default async function Home({
               <section className="panel list-panel">
                 {unscheduledOneOnOnes.length ? (
                   unscheduledOneOnOnes.map(({ task, member }) => (
-                    <Row
-                      key={task.id}
-                      title={task.content}
-                      sub={`${member.name} · 担当 ${task.operator}`}
-                      badge={task.status}
-                      tone="amber"
-                    />
+                    <article className="table-row unscheduled-one-on-one" key={task.id}>
+                      <div className="grow">
+                        <strong className="preline">{task.content}</strong>
+                        <span>{member.name} · 担当 {task.operator}</span>
+                      </div>
+                      <Badge tone="amber">日程未確定</Badge>
+                      <form action={scheduleFollowOneOnOne}>
+                        <input type="hidden" name="id" value={task.id} />
+                        <select name="meetingType" defaultValue="定例" aria-label="1on1の種類">
+                          {meetingTypes.map((type) => (
+                            <option key={type}>{type}</option>
+                          ))}
+                        </select>
+                        <input
+                          name="scheduledAt"
+                          type="datetime-local"
+                          required
+                          aria-label={`${member.name}の予定日時`}
+                        />
+                        <SubmitFeedback
+                          pendingLabel="移動中…"
+                          successLabel="1on1予定へ移動しました"
+                        >
+                          日程を確定
+                        </SubmitFeedback>
+                      </form>
+                    </article>
                   ))
                 ) : (
                   <Empty text="日程未確定の1on1はありません。" />
@@ -1775,9 +1799,19 @@ export default async function Home({
                   <Select
                     label="対応状況"
                     name="status"
-                    values={["未着手", "未対応", "対応中", "完了", "保留"]}
+                    values={[
+                      "未着手",
+                      "未対応",
+                      "対応中",
+                      "完了",
+                      "保留",
+                      "1on1設定",
+                    ]}
                     defaultValue={selectedAction.status}
                   />
+                  <p className="field-help">
+                    「1on1設定」で保存すると、このNAは日程未確定の1on1へ移動します。
+                  </p>
                   <section className="na-results">
                     <h3>成果</h3>
                     <Area
@@ -1885,11 +1919,16 @@ export default async function Home({
                             defaultValue={item.status}
                             aria-label={`${item.title}の対応状況`}
                           >
-                            {["未着手", "未対応", "対応中", "完了", "保留"].map(
-                              (status) => (
-                                <option key={status}>{status}</option>
-                              ),
-                            )}
+                            {[
+                              "未着手",
+                              "未対応",
+                              "対応中",
+                              "完了",
+                              "保留",
+                              "1on1設定",
+                            ].map((status) => (
+                              <option key={status}>{status}</option>
+                            ))}
                           </select>
                           <SubmitFeedback
                             className="na-status-save"
