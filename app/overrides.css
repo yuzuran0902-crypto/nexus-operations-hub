@@ -617,6 +617,20 @@ button svg {
 }
 
 @media (max-width: 680px) {
+  .topbar {
+    height: 56px;
+    padding: 0 12px;
+  }
+
+  .topbar h1 {
+    font-size: 18px;
+    line-height: 1.2;
+  }
+
+  .content {
+    padding: 12px 12px 86px;
+  }
+
   .sidebar {
     overflow: hidden;
   }
@@ -634,7 +648,13 @@ button svg {
   }
 
   .top-actions {
-    gap: 8px;
+    gap: 6px;
+  }
+
+  .avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
   }
 
   .mobile-logout {
@@ -642,8 +662,8 @@ button svg {
   }
 
   .mobile-logout button {
-    width: 38px;
-    height: 38px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     color: #176554;
     background: #edf5f2;
@@ -794,7 +814,7 @@ button svg {
   .calendar-grid {
     width: 100%;
     max-width: 100%;
-    height: clamp(360px, calc(100svh - 290px), 560px);
+    height: clamp(380px, calc(100svh - 260px), 600px);
     grid-template-columns: repeat(7, minmax(0, 1fr));
     grid-auto-rows: minmax(62px, 1fr);
     overflow: hidden;
