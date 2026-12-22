@@ -483,12 +483,20 @@ button svg {
   color: #33443e;
 }
 
+.operator-profile-form {
+  max-width: 720px;
+}
+
+.operator-profile-form h3 {
+  margin-top: 0;
+}
+
 .event.meeting-simple,
 .meeting-legend .meeting-simple,
 .meeting-type.meeting-simple {
-  color: #796014;
-  background: #fff3c9;
-  border-color: #d9b949;
+  color: #59645f;
+  background: #eef1ef;
+  border-color: #9ea8a3;
 }
 
 .event.meeting-important,

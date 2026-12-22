@@ -5,7 +5,7 @@ import { GoogleCalendarIcon } from "@/components/google-calendar-icon";
 import { SubmitFeedback } from "@/components/submit-feedback";
 import { addProject } from "./actions";
 
-const meetingTypes = ["定例", "簡単なmt", "大事なmt"];
+const meetingTypes = ["定例", "通常", "重要"];
 const eventAudiences = ["主担当メンバー", "NEXUS全体"];
 const eventTypes = ["内部イベント", "外部イベント"];
 
@@ -21,7 +21,8 @@ const monthDistance = (from: string, to: string) => {
   return (toYear - fromYear) * 12 + toMonth - fromMonth;
 };
 
-const meetingTone = (type: string) => type === "大事なmt" ? "important" : type === "簡単なmt" ? "simple" : "regular";
+const meetingTone = (type: string) => ["重要", "大事なmt"].includes(type) ? "important" : ["通常", "簡単なmt"].includes(type) ? "simple" : "regular";
+const meetingOrder = (type: string) => ({ regular: 0, simple: 1, important: 2 })[meetingTone(type)];
 
 function Field({ label, name, type = "text", required = false, defaultValue = "" }: { label: string; name: string; type?: string; required?: boolean; defaultValue?: string }) {
   return <label className="field"><span>{label}</span><input name={name} type={type} required={required} defaultValue={defaultValue}/></label>;
@@ -40,7 +41,7 @@ function FormBox({ label, action, children, confirmMessage, confirmWhenChecked }
 }
 
 function GoogleSyncOption({ connected, meet = false }: { connected: boolean; meet?: boolean }) {
-  return <label className={`check-field ${connected ? "" : "disabled"}`}><input type="checkbox" name="syncToGoogle" disabled={!connected}/><GoogleCalendarIcon size={22}/><span>{meet ? "Googleカレンダーに追加（大事なmtのみMeet付き）" : "Googleカレンダーにも追加"}</span>{!connected && <small>設定からGoogleカレンダーを接続してください。</small>}</label>;
+  return <label className={`check-field ${connected ? "" : "disabled"}`}><input type="checkbox" name="syncToGoogle" disabled={!connected}/><GoogleCalendarIcon size={22}/><span>{meet ? "Googleカレンダーに追加（重要のみMeet付き）" : "Googleカレンダーにも追加"}</span>{!connected && <small>設定からGoogleカレンダーを接続してください。</small>}</label>;
 }
 
 type Props = {
@@ -81,7 +82,7 @@ export function CalendarView({ meetings: meetingRows, tasks, projects: projectRo
     </div>
     <div className="calendar-legend-actions" id="calendar-actions">
       <div className="meeting-legend" aria-label="表示色">
-        <span className="meeting-regular">定例</span><span className="meeting-simple">簡単</span><span className="meeting-important">大事</span><span className="project-event">内部</span><span className="external-event">外部</span>
+        <span className="meeting-regular">定例</span><span className="meeting-simple">通常</span><span className="meeting-important">重要</span><span className="project-event">内部</span><span className="external-event">外部</span>
       </div>
       <div className="calendar-add-area">
         {selectedDay && <span className="calendar-selected-date">{month}/{selectedDay}</span>}
@@ -113,7 +114,7 @@ export function CalendarView({ meetings: meetingRows, tasks, projects: projectRo
       {[...Array(days)].map((_, index) => {
         const day = index + 1;
         const key = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-        const scheduledMeetings = meetingRows.filter(item => item.meeting.scheduledAt.slice(0, 10) === key).sort((a, b) => meetingTypes.indexOf(a.meeting.meetingType) - meetingTypes.indexOf(b.meeting.meetingType));
+        const scheduledMeetings = meetingRows.filter(item => item.meeting.scheduledAt.slice(0, 10) === key).sort((a, b) => meetingOrder(a.meeting.meetingType) - meetingOrder(b.meeting.meetingType));
         const oneOnOneTasks = tasks.filter(item => item.task.kind === "1on1" && item.task.scheduledAt?.slice(0, 10) === key);
         const eventProjects = projectRows.filter(item => item.project.targetAt?.slice(0, 10) === key);
         const classes = ["day", key === now ? "today" : "", key === selectedDate ? "selected" : ""].filter(Boolean).join(" ");

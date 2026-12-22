@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { actions, followTasks, meetingNotes, meetings, members, projectMembers, projects, settings } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { createGoogleCalendarEvent, deleteGoogleCalendarEvent, updateGoogleCalendarEvent } from "@/lib/google-calendar";
 import { requireNexusSession } from "@/lib/nexus-auth";
 import { createMeeting, syncMeeting } from "@/lib/meeting-scheduling";
@@ -132,6 +132,19 @@ export async function updateMember(form: FormData) {
     interests: value(form, "interests"), challenges: value(form, "challenges"),
     recentUpdate: value(form, "recentUpdate"), privateNote: value(form, "privateNote"),
   }).where(eq(members.id, id));
+  revalidatePath("/");
+}
+
+export async function updateOwnOperatorProfile(form: FormData) {
+  const operatorName = await requireNexusSession();
+  const db = getDb();
+  const profile = await db.select({ id: members.id }).from(members)
+    .where(and(eq(members.name, operatorName), eq(members.category, "準運営"))).get();
+  if (!profile) throw new Error("準運営プロフィールが見つかりません");
+  await db.update(members).set({
+    avatarEmoji: value(form, "avatarEmoji"),
+    challenges: value(form, "strengths"),
+  }).where(eq(members.id, profile.id));
   revalidatePath("/");
 }
 

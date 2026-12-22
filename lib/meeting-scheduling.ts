@@ -45,12 +45,14 @@ export async function syncMeeting(id: number) {
   if (!row) throw new Error("1on1予定が見つかりません");
   if (row.meeting.googleEventId && row.meeting.googleSyncStatus === "同期済み") return;
   try {
+    const important = ["重要", "大事なmt"].includes(row.meeting.meetingType);
+    const meetingType = important ? "重要" : ["通常", "簡単なmt"].includes(row.meeting.meetingType) ? "通常" : "定例";
     const eventInput = {
       title: `【NEXUS 1on1】${row.member.name} × ${row.meeting.owner}`,
-      description: `${row.meeting.meetingType}\n${row.meeting.note}`.trim(),
+      description: `${meetingType}\n${row.meeting.note}`.trim(),
       start: row.meeting.scheduledAt,
-      createMeet: row.meeting.meetingType === "大事なmt",
-      colorId: row.meeting.meetingType === "大事なmt" ? "11" : row.meeting.meetingType === "簡単なmt" ? "5" : "8",
+      createMeet: important,
+      colorId: important ? "11" : "8",
     };
     const event = row.meeting.googleEventId
       ? await updateGoogleCalendarEvent(row.meeting.googleEventId, eventInput)
