@@ -57,6 +57,20 @@
       "when": 1797870421977,
       "tag": "0007_busy_starhawk",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797904243789,
+      "tag": "0008_rapid_pepper_potts",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797905024330,
+      "tag": "0009_flowery_invaders",
+      "breakpoints": true
     }
   ]
 }

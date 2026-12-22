@@ -25,12 +25,12 @@
       const mobileOrTablet = window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(max-width: 820px)").matches;
       if (standalone || mobileOrTablet) {
         const source = standalone ? "homescreen" : "mobile";
-        window.location.replace(`${appOrigin}?release=39&source=${source}`);
+        window.location.replace(`${appOrigin}?release=41&source=${source}`);
       }
     </script>
     <iframe
       title="NEXUS 管理アプリ"
-      src="https://nexus-operations-hub.laborobo.chatgpt.site/?release=39"
+      src="https://nexus-operations-hub.laborobo.chatgpt.site/?release=41"
       allow="clipboard-read; clipboard-write"
     ></iframe>
   </body>

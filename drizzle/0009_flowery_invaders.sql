@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `actions_group_member_unique` ON `actions` (`group_id`,`member_id`) WHERE "actions"."group_id" <> '';

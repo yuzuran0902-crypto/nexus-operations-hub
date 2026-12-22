@@ -1,4 +1,10 @@
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import {
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 export const members = sqliteTable("members", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -24,7 +30,9 @@ export const members = sqliteTable("members", {
 
 export const meetings = sqliteTable("meetings", {
   id: integer("id").primaryKey({ autoIncrement: true }),
-  memberId: integer("member_id").notNull().references(() => members.id),
+  memberId: integer("member_id")
+    .notNull()
+    .references(() => members.id),
   owner: text("owner").notNull(),
   meetingType: text("meeting_type").notNull().default("定例"),
   scheduledAt: text("scheduled_at").notNull(),
@@ -42,7 +50,9 @@ export const meetings = sqliteTable("meetings", {
 export const meetingNotes = sqliteTable("meeting_notes", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   meetingId: integer("meeting_id").references(() => meetings.id),
-  memberId: integer("member_id").notNull().references(() => members.id),
+  memberId: integer("member_id")
+    .notNull()
+    .references(() => members.id),
   heldAt: text("held_at").notNull(),
   recentState: text("recent_state").notNull(),
   topics: text("topics").notNull(),
@@ -57,17 +67,34 @@ export const meetingNotes = sqliteTable("meeting_notes", {
   createdAt: text("created_at").notNull(),
 });
 
-export const actions = sqliteTable("actions", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  memberId: integer("member_id").notNull().references(() => members.id),
-  meetingId: integer("meeting_id").references(() => meetings.id),
-  content: text("content").notNull(),
-  assigneeType: text("assignee_type").notNull(),
-  assigneeName: text("assignee_name").notNull(),
-  dueAt: text("due_at"),
-  status: text("status").notNull().default("未着手"),
-  createdAt: text("created_at").notNull(),
-});
+export const actions = sqliteTable(
+  "actions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    memberId: integer("member_id")
+      .notNull()
+      .references(() => members.id),
+    meetingId: integer("meeting_id").references(() => meetings.id),
+    groupId: text("group_id").notNull().default(""),
+    title: text("title").notNull().default(""),
+    details: text("details").notNull().default(""),
+    content: text("content").notNull(),
+    assigneeType: text("assignee_type").notNull(),
+    assigneeName: text("assignee_name").notNull(),
+    dueAt: text("due_at"),
+    status: text("status").notNull().default("未着手"),
+    resultText: text("result_text").notNull().default(""),
+    resultUrl: text("result_url").notNull().default(""),
+    resultImageUrl: text("result_image_url").notNull().default(""),
+    updatedAt: text("updated_at").notNull().default(""),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("actions_group_member_unique")
+      .on(table.groupId, table.memberId)
+      .where(sql`${table.groupId} <> ''`),
+  ],
+);
 
 export const settings = sqliteTable("settings", {
   id: integer("id").primaryKey(),
@@ -79,7 +106,9 @@ export const projects = sqliteTable("projects", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
   summary: text("summary").notNull().default(""),
-  leadMemberId: integer("lead_member_id").notNull().references(() => members.id),
+  leadMemberId: integer("lead_member_id")
+    .notNull()
+    .references(() => members.id),
   eventAudience: text("event_audience").notNull().default("主担当メンバー"),
   eventType: text("event_type").notNull().default("内部イベント"),
   operator: text("operator").notNull().default("未割当"),
@@ -89,7 +118,9 @@ export const projects = sqliteTable("projects", {
   targetAt: text("target_at"),
   proposalUrl: text("proposal_url").notNull().default(""),
   resourceUrl: text("resource_url").notNull().default(""),
-  relatedMeetingNoteId: integer("related_meeting_note_id").references(() => meetingNotes.id),
+  relatedMeetingNoteId: integer("related_meeting_note_id").references(
+    () => meetingNotes.id,
+  ),
   googleEventId: text("google_event_id"),
   googleEventUrl: text("google_event_url"),
   googleSyncStatus: text("google_sync_status").notNull().default("未同期"),
@@ -104,20 +135,28 @@ export const googleConnections = sqliteTable("google_connections", {
   id: integer("id").primaryKey(),
   encryptedRefreshToken: text("encrypted_refresh_token").notNull(),
   tokenIv: text("token_iv").notNull(),
-  accountLabel: text("account_label").notNull().default("NEXUS専用Googleアカウント"),
+  accountLabel: text("account_label")
+    .notNull()
+    .default("NEXUS専用Googleアカウント"),
   connectedAt: text("connected_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
 
 export const projectMembers = sqliteTable("project_members", {
   id: integer("id").primaryKey({ autoIncrement: true }),
-  projectId: integer("project_id").notNull().references(() => projects.id),
-  memberId: integer("member_id").notNull().references(() => members.id),
+  projectId: integer("project_id")
+    .notNull()
+    .references(() => projects.id),
+  memberId: integer("member_id")
+    .notNull()
+    .references(() => members.id),
 });
 
 export const followTasks = sqliteTable("follow_tasks", {
   id: integer("id").primaryKey({ autoIncrement: true }),
-  memberId: integer("member_id").notNull().references(() => members.id),
+  memberId: integer("member_id")
+    .notNull()
+    .references(() => members.id),
   operator: text("operator").notNull(),
   content: text("content").notNull(),
   scheduledAt: text("scheduled_at"),
