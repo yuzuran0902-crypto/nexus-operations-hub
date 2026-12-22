@@ -9,6 +9,10 @@ import { requireNexusSession } from "@/lib/nexus-auth";
 import { createMeeting, syncMeeting } from "@/lib/meeting-scheduling";
 
 const value = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
+const selectedMemberIds = (form: FormData) => [...new Set([
+  ...form.getAll("memberIds"),
+  form.get("memberId"),
+].map(Number).filter(Boolean))];
 
 export async function addMember(form: FormData) {
   await requireNexusSession();
@@ -72,17 +76,18 @@ export async function cancelMeeting(form: FormData) {
 
 export async function addAction(form: FormData) {
   await requireNexusSession();
-  const memberId = Number(value(form, "memberId"));
+  const memberIds = selectedMemberIds(form);
   const content = value(form, "content");
-  if (!memberId || !content) throw new Error("メンバーと内容は必須です");
-  await getDb().insert(actions).values({
+  if (!memberIds.length || !content) throw new Error("メンバーと内容は必須です");
+  const createdAt = new Date().toISOString();
+  await getDb().insert(actions).values(memberIds.map(memberId => ({
     memberId,
     content,
     assigneeType: value(form, "assigneeType"),
     assigneeName: value(form, "assigneeName"),
     dueAt: value(form, "dueAt") || null,
-    createdAt: new Date().toISOString(),
-  });
+    createdAt,
+  })));
   revalidatePath("/");
 }
 
@@ -157,15 +162,16 @@ export async function updateOwnOperatorProfile(form: FormData) {
 
 export async function addFollowTask(form: FormData) {
   const operatorName = await requireNexusSession();
-  const memberId = Number(value(form, "memberId"));
+  const memberIds = selectedMemberIds(form);
   const content = value(form, "content");
-  if (!memberId || !content) throw new Error("対象メンバーと対応内容は必須です");
-  await getDb().insert(followTasks).values({
+  if (!memberIds.length || !content) throw new Error("対象メンバーと対応内容は必須です");
+  const createdAt = new Date().toISOString();
+  await getDb().insert(followTasks).values(memberIds.map(memberId => ({
     memberId, operator: value(form, "operator") || operatorName, content,
     scheduledAt: value(form, "scheduledAt") || null, kind: value(form, "kind") || "通常フォロー",
     status: value(form, "status") || "未対応", projectId: Number(value(form, "projectId")) || null,
-    memo: value(form, "memo"), createdAt: new Date().toISOString(),
-  });
+    memo: value(form, "memo"), createdAt,
+  })));
   revalidatePath("/");
 }
 
