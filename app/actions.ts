@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { actions, followTasks, meetingNotes, meetings, members, projectMembers, projects, settings } from "@/db/schema";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import { createGoogleCalendarEvent, deleteGoogleCalendarEvent, updateGoogleCalendarEvent } from "@/lib/google-calendar";
 import { requireNexusSession } from "@/lib/nexus-auth";
 import { createMeeting, syncMeeting } from "@/lib/meeting-scheduling";
@@ -56,10 +56,17 @@ export async function cancelMeeting(form: FormData) {
   await requireNexusSession();
   const id = Number(value(form, "id"));
   if (!id) throw new Error("1on1予定が見つかりません");
-  const meeting = await getDb().select().from(meetings).where(eq(meetings.id, id)).get();
+  const db = getDb();
+  const meeting = await db.select().from(meetings).where(eq(meetings.id, id)).get();
   if (!meeting) throw new Error("1on1予定が見つかりません");
   if (meeting.googleEventId) await deleteGoogleCalendarEvent(meeting.googleEventId);
-  await getDb().update(meetings).set({ status: "キャンセル" }).where(eq(meetings.id, id));
+  await db.update(meetings).set({ status: "キャンセル" }).where(eq(meetings.id, id));
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
+  const remaining = await db.select({ scheduledAt: meetings.scheduledAt }).from(meetings)
+    .where(and(eq(meetings.memberId, meeting.memberId), ne(meetings.status, "キャンセル")))
+    .orderBy(asc(meetings.scheduledAt));
+  const nextMeetingAt = remaining.find(item => item.scheduledAt.slice(0, 10) >= today)?.scheduledAt.slice(0, 10) ?? null;
+  await db.update(members).set({ nextMeetingAt }).where(eq(members.id, meeting.memberId));
   revalidatePath("/");
 }
 
