@@ -854,13 +854,13 @@ button svg {
     white-space: nowrap;
   }
 
+  .calendar-grid .event-title {
+    text-overflow: clip;
+  }
+
   .calendar-grid .event small {
     margin-top: 2px;
     font-size: 9px;
-  }
-
-  .calendar-grid .event.has-member-emoji .event-member-name {
-    display: none;
   }
 
   .calendar-grid .event-owner-emoji {
