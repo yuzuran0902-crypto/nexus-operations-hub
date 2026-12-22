@@ -37,6 +37,7 @@ import {
   addProject,
   archiveMember,
   cancelMeeting,
+  deleteUnscheduledOneOnOne,
   deleteNa,
   syncMeetingToGoogle,
   scheduleFollowOneOnOne,
@@ -1554,27 +1555,52 @@ export default async function Home({
                         <strong className="preline">{task.content}</strong>
                         <span>{member.name} · 担当 {task.operator}</span>
                       </div>
-                      <Badge tone="amber">日程未確定</Badge>
-                      <form action={scheduleFollowOneOnOne}>
-                        <input type="hidden" name="id" value={task.id} />
-                        <select name="meetingType" defaultValue="定例" aria-label="1on1の種類">
-                          {meetingTypes.map((type) => (
-                            <option key={type}>{type}</option>
-                          ))}
-                        </select>
-                        <input
-                          name="scheduledAt"
-                          type="datetime-local"
-                          required
-                          aria-label={`${member.name}の予定日時`}
-                        />
-                        <SubmitFeedback
-                          pendingLabel="移動中…"
-                          successLabel="1on1予定へ移動しました"
+                      <div className="row-badges">
+                        <Badge tone="red">重要</Badge>
+                        <Badge tone="amber">日程未確定</Badge>
+                      </div>
+                      <div className="unscheduled-one-on-one-actions">
+                        <form
+                          className="unscheduled-one-on-one-schedule"
+                          action={scheduleFollowOneOnOne}
                         >
-                          日程を確定
-                        </SubmitFeedback>
-                      </form>
+                          <input type="hidden" name="id" value={task.id} />
+                          <select
+                            name="meetingType"
+                            defaultValue={task.meetingType || "重要"}
+                            aria-label="1on1の種類"
+                          >
+                            {meetingTypes.map((type) => (
+                              <option key={type}>{type}</option>
+                            ))}
+                          </select>
+                          <input
+                            name="scheduledAt"
+                            type="datetime-local"
+                            required
+                            aria-label={`${member.name}の予定日時`}
+                          />
+                          <SubmitFeedback
+                            pendingLabel="移動中…"
+                            successLabel="1on1予定へ移動しました"
+                          >
+                            日程を確定
+                          </SubmitFeedback>
+                        </form>
+                        <form action={deleteUnscheduledOneOnOne}>
+                          <input type="hidden" name="id" value={task.id} />
+                          <SubmitFeedback
+                            className="danger-button meeting-action-icon"
+                            pendingLabel="削除中…"
+                            successLabel="日程未確定の1on1を削除しました"
+                            confirmMessage={`${member.name}の日程未確定1on1を削除しますか？ この操作は元に戻せません。`}
+                            ariaLabel="日程未確定の1on1を削除"
+                            title="日程未確定の1on1を削除"
+                          >
+                            <Trash2 size={17} />
+                          </SubmitFeedback>
+                        </form>
+                      </div>
                     </article>
                   ))
                 ) : (

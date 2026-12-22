@@ -1028,12 +1028,19 @@ button svg {
   flex-wrap: wrap;
 }
 
-.unscheduled-one-on-one > form {
+.unscheduled-one-on-one-actions {
   width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+}
+
+.unscheduled-one-on-one-schedule {
+  flex: 1;
   display: grid;
   grid-template-columns: 130px minmax(220px, 1fr) auto;
   gap: 7px;
-  margin-top: 4px;
 }
 
 .unscheduled-one-on-one select,
@@ -1173,7 +1180,11 @@ button svg {
     overflow: auto;
   }
 
-  .unscheduled-one-on-one > form {
+  .unscheduled-one-on-one-actions {
+    align-items: stretch;
+  }
+
+  .unscheduled-one-on-one-schedule {
     grid-template-columns: 1fr;
   }
 

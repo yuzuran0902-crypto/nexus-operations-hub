@@ -147,6 +147,7 @@ export const followTasks = sqliteTable("follow_tasks", {
   content: text("content").notNull(),
   scheduledAt: text("scheduled_at"),
   kind: text("kind").notNull().default("通常フォロー"),
+  meetingType: text("meeting_type").notNull().default("重要"),
   status: text("status").notNull().default("未対応"),
   projectId: integer("project_id").references(() => projects.id),
   memo: text("memo").notNull().default(""),

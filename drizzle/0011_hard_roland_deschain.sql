@@ -1,0 +1,1 @@
+ALTER TABLE `follow_tasks` ADD `meeting_type` text DEFAULT '重要' NOT NULL;

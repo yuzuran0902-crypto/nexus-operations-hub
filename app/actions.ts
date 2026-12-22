@@ -333,6 +333,7 @@ async function moveNaToUnscheduledOneOnOne(
       content,
       scheduledAt: null,
       kind: "1on1",
+      meetingType: "重要",
       status: "未対応",
       projectId: null,
       memo: resultMemo,
@@ -485,7 +486,7 @@ export async function scheduleFollowOneOnOne(form: FormData) {
     db.insert(meetings).values({
       memberId: task.memberId,
       owner: task.operator,
-      meetingType: value(form, "meetingType") || "定例",
+      meetingType: value(form, "meetingType") || task.meetingType || "重要",
       scheduledAt,
       note: [task.content, task.memo].filter(Boolean).join("\n"),
       createdAt: new Date().toISOString(),
@@ -496,6 +497,22 @@ export async function scheduleFollowOneOnOne(form: FormData) {
       .set({ nextMeetingAt: scheduledAt.slice(0, 10) })
       .where(eq(members.id, task.memberId)),
   ]);
+  revalidatePath("/");
+}
+
+export async function deleteUnscheduledOneOnOne(form: FormData) {
+  await requireNexusSession();
+  const id = Number(value(form, "id"));
+  if (!id) throw new Error("日程未確定の1on1が見つかりません");
+  const db = getDb();
+  const task = await db
+    .select({ kind: followTasks.kind, scheduledAt: followTasks.scheduledAt })
+    .from(followTasks)
+    .where(eq(followTasks.id, id))
+    .get();
+  if (!task || task.kind !== "1on1" || task.scheduledAt)
+    throw new Error("削除できる日程未確定の1on1が見つかりません");
+  await db.delete(followTasks).where(eq(followTasks.id, id));
   revalidatePath("/");
 }
 

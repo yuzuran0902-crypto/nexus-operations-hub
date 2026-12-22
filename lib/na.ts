@@ -144,6 +144,7 @@ export async function createNa(form: FormData, mode: "action" | "follow") {
         content: note,
         scheduledAt: null,
         kind: "1on1",
+        meetingType: value(form, "meetingType") || "重要",
         status: "未対応",
         projectId: null,
         memo: "NAから1on1設定",
