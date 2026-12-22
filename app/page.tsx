@@ -145,6 +145,7 @@ type GroupedAction = {
   resultText: string;
   resultUrl: string;
   resultImageUrl: string;
+  legacyGroups?: { title: string; ids: number[] }[];
 };
 function groupActionRows(rows: ActionRow[]) {
   const grouped = new Map<string, GroupedAction>();
@@ -214,18 +215,34 @@ function groupActionRows(rows: ActionRow[]) {
       );
 
     if (!canSplitSafely) {
+      const key = `${clusterKey}|legacy`;
       for (const row of cluster)
-        addRow(row, `${clusterKey}|legacy`, titles[0], row.action.content);
+        addRow(row, key, titles[0], row.action.content);
+      const item = grouped.get(key);
+      if (item)
+        item.legacyGroups = [
+          { title: titles[0], ids: cluster.map((row) => row.action.id) },
+        ];
       continue;
     }
 
+    const legacyGroups = titles.map((title) => ({
+      title,
+      ids: [] as number[],
+    }));
     titles.forEach((title, titleIndex) => {
       for (const memberRows of byMember.values()) {
         memberRows.forEach((row, rowIndex) => {
-          if (rowIndex % titles.length === titleIndex)
+          if (rowIndex % titles.length === titleIndex) {
             addRow(row, `${clusterKey}|${titleIndex}`, title, "");
+            legacyGroups[titleIndex].ids.push(row.action.id);
+          }
         });
       }
+    });
+    titles.forEach((_, titleIndex) => {
+      const item = grouped.get(`${clusterKey}|${titleIndex}`);
+      if (item) item.legacyGroups = legacyGroups;
     });
   }
   return [...grouped.values()];
@@ -1597,6 +1614,11 @@ export default async function Home({
                     name="actionIds"
                     value={selectedAction.ids.join(",")}
                   />
+                  <input
+                    type="hidden"
+                    name="legacyGroups"
+                    value={JSON.stringify(selectedAction.legacyGroups ?? [])}
+                  />
                   <Field
                     label="タスク名"
                     name="title"
@@ -1666,6 +1688,11 @@ export default async function Home({
                     type="hidden"
                     name="actionIds"
                     value={selectedAction.ids.join(",")}
+                  />
+                  <input
+                    type="hidden"
+                    name="legacyGroups"
+                    value={JSON.stringify(selectedAction.legacyGroups ?? [])}
                   />
                   <SubmitFeedback
                     className="danger-button"

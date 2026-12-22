@@ -1,10 +1,4 @@
-import { sql } from "drizzle-orm";
-import {
-  integer,
-  sqliteTable,
-  text,
-  uniqueIndex,
-} from "drizzle-orm/sqlite-core";
+import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const members = sqliteTable("members", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -67,34 +61,26 @@ export const meetingNotes = sqliteTable("meeting_notes", {
   createdAt: text("created_at").notNull(),
 });
 
-export const actions = sqliteTable(
-  "actions",
-  {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    memberId: integer("member_id")
-      .notNull()
-      .references(() => members.id),
-    meetingId: integer("meeting_id").references(() => meetings.id),
-    groupId: text("group_id").notNull().default(""),
-    title: text("title").notNull().default(""),
-    details: text("details").notNull().default(""),
-    content: text("content").notNull(),
-    assigneeType: text("assignee_type").notNull(),
-    assigneeName: text("assignee_name").notNull(),
-    dueAt: text("due_at"),
-    status: text("status").notNull().default("未着手"),
-    resultText: text("result_text").notNull().default(""),
-    resultUrl: text("result_url").notNull().default(""),
-    resultImageUrl: text("result_image_url").notNull().default(""),
-    updatedAt: text("updated_at").notNull().default(""),
-    createdAt: text("created_at").notNull(),
-  },
-  (table) => [
-    uniqueIndex("actions_group_member_unique")
-      .on(table.groupId, table.memberId)
-      .where(sql`${table.groupId} <> ''`),
-  ],
-);
+export const actions = sqliteTable("actions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  memberId: integer("member_id")
+    .notNull()
+    .references(() => members.id),
+  meetingId: integer("meeting_id").references(() => meetings.id),
+  groupId: text("group_id").notNull().default(""),
+  title: text("title").notNull().default(""),
+  details: text("details").notNull().default(""),
+  content: text("content").notNull(),
+  assigneeType: text("assignee_type").notNull(),
+  assigneeName: text("assignee_name").notNull(),
+  dueAt: text("due_at"),
+  status: text("status").notNull().default("未着手"),
+  resultText: text("result_text").notNull().default(""),
+  resultUrl: text("result_url").notNull().default(""),
+  resultImageUrl: text("result_image_url").notNull().default(""),
+  updatedAt: text("updated_at").notNull().default(""),
+  createdAt: text("created_at").notNull(),
+});
 
 export const settings = sqliteTable("settings", {
   id: integer("id").primaryKey(),

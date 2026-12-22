@@ -231,6 +231,61 @@ function actionIds(form: FormData) {
   ];
 }
 
+function legacyActionGroups(form: FormData) {
+  try {
+    const parsed = JSON.parse(value(form, "legacyGroups")) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .slice(0, 20)
+      .map((group) => {
+        if (!group || typeof group !== "object") return null;
+        const candidate = group as { title?: unknown; ids?: unknown };
+        const title = String(candidate.title ?? "")
+          .trim()
+          .slice(0, 200);
+        const ids = Array.isArray(candidate.ids)
+          ? [...new Set(candidate.ids.map(Number).filter(Boolean))].slice(
+              0,
+              500,
+            )
+          : [];
+        return title && ids.length ? { title, ids } : null;
+      })
+      .filter((group): group is { title: string; ids: number[] } =>
+        Boolean(group),
+      );
+  } catch {
+    return [];
+  }
+}
+
+async function normalizeLegacySiblings(form: FormData, selectedIds: number[]) {
+  const groups = legacyActionGroups(form);
+  if (!groups.length) return "";
+  const selected = new Set(selectedIds);
+  const db = getDb();
+  const now = new Date().toISOString();
+  let selectedGroupId = "";
+  for (const group of groups) {
+    const groupId = `legacy-${crypto.randomUUID()}`;
+    if (group.ids.some((id) => selected.has(id))) {
+      selectedGroupId = groupId;
+      continue;
+    }
+    await db
+      .update(actions)
+      .set({
+        groupId,
+        title: group.title,
+        details: "",
+        content: group.title,
+        updatedAt: now,
+      })
+      .where(inArray(actions.id, group.ids));
+  }
+  return selectedGroupId;
+}
+
 function storedNaImageKey(url: string) {
   if (!url.startsWith("/api/na/image?")) return "";
   try {
@@ -257,6 +312,7 @@ export async function updateNa(form: FormData) {
   const title = value(form, "title");
   if (!ids.length || !title) throw new Error("NAとタスク名を確認してください");
   const details = value(form, "details");
+  const normalizedGroupId = await normalizeLegacySiblings(form, ids);
   const previous = await getDb()
     .select({ resultImageUrl: actions.resultImageUrl })
     .from(actions)
@@ -265,6 +321,7 @@ export async function updateNa(form: FormData) {
   await getDb()
     .update(actions)
     .set({
+      ...(normalizedGroupId ? { groupId: normalizedGroupId } : {}),
       title,
       details,
       content: details || title,
@@ -289,6 +346,7 @@ export async function deleteNa(form: FormData) {
   await requireNexusSession();
   const ids = actionIds(form);
   if (!ids.length) throw new Error("削除するNAが見つかりません");
+  await normalizeLegacySiblings(form, ids);
   const rows = await getDb()
     .select({ resultImageUrl: actions.resultImageUrl })
     .from(actions)
