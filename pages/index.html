@@ -20,13 +20,17 @@
   </head>
   <body>
     <script>
-      const appUrl = "https://nexus-operations-hub.laborobo.chatgpt.site/?release=38&source=homescreen";
+      const appOrigin = "https://nexus-operations-hub.laborobo.chatgpt.site/";
       const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-      if (standalone) window.location.replace(appUrl);
+      const mobileOrTablet = window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(max-width: 820px)").matches;
+      if (standalone || mobileOrTablet) {
+        const source = standalone ? "homescreen" : "mobile";
+        window.location.replace(`${appOrigin}?release=39&source=${source}`);
+      }
     </script>
     <iframe
       title="NEXUS 管理アプリ"
-      src="https://nexus-operations-hub.laborobo.chatgpt.site/?release=38"
+      src="https://nexus-operations-hub.laborobo.chatgpt.site/?release=39"
       allow="clipboard-read; clipboard-write"
     ></iframe>
   </body>
