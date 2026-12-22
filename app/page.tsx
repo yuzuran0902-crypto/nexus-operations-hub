@@ -208,11 +208,7 @@ function groupActionRows(rows: ActionRow[]) {
       memberRows.push(row);
       byMember.set(row.member.id, memberRows);
     }
-    const canSplitSafely =
-      titles.length > 1 &&
-      [...byMember.values()].every(
-        (memberRows) => memberRows.length >= titles.length,
-      );
+    const canSplitSafely = titles.length > 1 && cluster.length >= titles.length;
 
     if (!canSplitSafely) {
       const key = `${clusterKey}|legacy`;
@@ -806,14 +802,16 @@ export default async function Home({
   const weeklyMeetings = upcomingMeetings.filter(
     (x) => x.meeting.scheduledAt.slice(0, 10) <= weekEndKey,
   );
-  const openActions = ats.filter((x) => x.action.status !== "完了"),
-    myActions = openActions.filter(
-      (x) => x.action.assigneeName === user.displayName,
+  const groupedAllActions = groupActionRows(ats),
+    groupedOpenActions = groupedAllActions.filter(
+      (item) => item.status !== "完了",
     ),
-    dashboardActions = dashboardScope === "mine" ? myActions : openActions,
-    groupedDashboardActions = groupActionRows(dashboardActions),
-    groupedOpenActions = groupActionRows(openActions),
-    groupedAllActions = groupActionRows(ats);
+    groupedDashboardActions =
+      dashboardScope === "mine"
+        ? groupedOpenActions.filter((item) =>
+            item.assignees.includes(user.displayName),
+          )
+        : groupedOpenActions;
   const selectedMember = ms.find((m) => m.id === Number(p.member)),
     selectedProject = ps.find((x) => x.project.id === Number(p.project)),
     selectedAction = groupedAllActions.find((item) => item.key === p.na);
