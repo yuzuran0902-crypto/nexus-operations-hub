@@ -32,7 +32,6 @@ import {
   settings,
 } from "@/db/schema";
 import {
-  addMeetingNote,
   addMember,
   addProject,
   archiveMember,
@@ -45,7 +44,6 @@ import {
   updateNa,
   updateNaStatus,
   updateFollowTask,
-  updateMeetingNote,
   updateMember,
   updateMemberOwner,
   updateOwnOperatorProfile,
@@ -65,6 +63,7 @@ import { NaImageField } from "@/components/na-image-field";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { NaCopySelector } from "@/components/na-copy-selector";
 import { NaDestinationFields } from "@/components/na-destination-fields";
+import { MeetingNoteForm } from "@/components/meeting-note-form";
 
 export const dynamic = "force-dynamic";
 const labels: Record<string, string> = {
@@ -490,19 +489,25 @@ function FormBox({
   confirmMessage?: string;
   confirmWhenChecked?: string;
 }) {
-  const formContent = (
+  const back = (
+    <a className="back-arrow" href="" aria-label="戻る" title="戻る">
+      <ArrowLeft size={19} />
+    </a>
+  );
+  const fields = (
     <>
       <div className="modal-form-head">
-        <a className="back-arrow" href="" aria-label="戻る" title="戻る">
-          <ArrowLeft size={19} />
-        </a>
+        {back}
         <h3>{label}</h3>
       </div>
       {children}
+    </>
+  );
+  const formContent = (
+    <>
+      {fields}
       <div className="modal-actions">
-        <a className="back-arrow" href="" aria-label="戻る" title="戻る">
-          <ArrowLeft size={19} />
-        </a>
+        {back}
         <SubmitFeedback
           confirmMessage={confirmMessage}
           confirmWhenChecked={confirmWhenChecked}
@@ -518,7 +523,9 @@ function FormBox({
         <Plus size={17} />
         {label}
       </summary>
-      {typeof action === "string" ? (
+      {action === "/api/meeting-notes" ? (
+        <MeetingNoteForm back={back}>{fields}</MeetingNoteForm>
+      ) : typeof action === "string" ? (
         <NativeSubmitForm action={action}>{formContent}</NativeSubmitForm>
       ) : (
         <form action={action}>{formContent}</form>
@@ -756,7 +763,7 @@ export default async function Home({
         .select({ note: meetingNotes, member: members })
         .from(meetingNotes)
         .innerJoin(members, eq(meetingNotes.memberId, members.id))
-        .orderBy(desc(meetingNotes.heldAt)),
+        .orderBy(desc(meetingNotes.heldAt), desc(meetingNotes.id)),
       db
         .select({ task: followTasks, member: members, project: projects })
         .from(followTasks)
@@ -914,6 +921,12 @@ export default async function Home({
     selectedAction =
       shownActions.find((item) => item.key === p.na) ??
       groupedAllActions.find((item) => item.key === p.na);
+  const selectedNote = view === "notes" && typeof p.note === "string"
+    ? nts.find(({ note }) => String(note.id) === p.note)
+    : undefined;
+  const displayedNotes = selectedNote
+    ? [selectedNote, ...nts.filter(({ note }) => note.id !== selectedNote.note.id)]
+    : nts;
   const meetingNotesCopyText = formatMeetingNotesForDiscord(nts);
   const naCopyItems = shownActions.flatMap((item) =>
     item.members.length === 1
@@ -963,7 +976,7 @@ export default async function Home({
   );
   const noteFields = (n?: typeof meetingNotes.$inferSelect) => (
     <>
-      {memberSelect("memberId", n?.memberId)}
+      {!n && memberSelect()}
       <div className="form-grid">
         <Field
           label="日付"
@@ -1018,7 +1031,7 @@ export default async function Home({
     </>
   );
   const quickMeetingNote = (
-    <FormBox compact label="面談記録" action={addMeetingNote}>
+    <FormBox compact label="面談記録" action="/api/meeting-notes">
       {memberSelect()}
       <div className="form-grid">
         <Field
@@ -1189,6 +1202,9 @@ export default async function Home({
           )}
           {p.saveError === "na" && (
             <SaveResultBanner kind="error" itemLabel="NA" />
+          )}
+          {p.saveError === "note" && (
+            <SaveResultBanner kind="error" itemLabel="面談記録" />
           )}
 
           {view === "profile" && operatorProfile && (
@@ -1422,6 +1438,7 @@ export default async function Home({
                       title={member.name}
                       sub={`${fmt(note.heldAt)} · ${note.topics}`}
                       badge={note.recorder || "記録者未設定"}
+                      href={`/?view=notes&note=${note.id}`}
                     />
                   ))}
                 </Panel>
@@ -1673,14 +1690,14 @@ export default async function Home({
                     label="1on1記録をまとめてコピー"
                     emptyLabel="コピーできる1on1記録がありません"
                   />
-                  <FormBox label="記録を作成" action={addMeetingNote}>
+                  <FormBox label="記録を作成" action="/api/meeting-notes">
                     {noteFields()}
                   </FormBox>
                 </div>
               </Intro>
               <section className="timeline">
-                {nts.length ? (
-                  nts.map(({ note, member }) => (
+                {displayedNotes.length ? (
+                  displayedNotes.map(({ note, member }) => (
                     <article key={note.id}>
                       <div className="timeline-date">
                         <strong>{fmt(note.heldAt)}</strong>
@@ -1696,12 +1713,28 @@ export default async function Home({
                             </h3>
                             <p>記録者：{note.recorder || "未設定"}</p>
                           </div>
-                          <Badge tone="blue">1on1記録</Badge>
+                          {p.saved === "note" && note.id === selectedNote?.note.id ? (
+                            <span role="status"><Badge tone="mint">保存しました</Badge></span>
+                          ) : (
+                            <Badge tone="blue">1on1記録</Badge>
+                          )}
                         </div>
                         <h4>最近の状況</h4>
                         <p className="preline">{note.recentState}</p>
                         <h4>話した内容</h4>
                         <p className="preline">{note.topics}</p>
+                        {note.concerns && (
+                          <>
+                            <h4>課題・悩み</h4>
+                            <p className="preline">{note.concerns}</p>
+                          </>
+                        )}
+                        {note.positives && (
+                          <>
+                            <h4>良かった点</h4>
+                            <p className="preline">{note.positives}</p>
+                          </>
+                        )}
                         {note.memberAction && (
                           <p>
                             <strong>本人：</strong>
@@ -1713,6 +1746,18 @@ export default async function Home({
                             <strong>自分：</strong>
                             {note.operatorAction}
                           </p>
+                        )}
+                        {note.otherNote && (
+                          <>
+                            <h4>メモ</h4>
+                            <p className="preline">{note.otherNote}</p>
+                          </>
+                        )}
+                        {note.transcriptText && (
+                          <details className="inline-edit">
+                            <summary>議事録・文字起こし</summary>
+                            <p className="preline">{note.transcriptText}</p>
+                          </details>
                         )}
                         {note.externalUrl && (
                           <a
@@ -1726,16 +1771,10 @@ export default async function Home({
                         )}
                         <details className="inline-edit">
                           <summary>記録を編集</summary>
-                          <form action={updateMeetingNote}>
+                          <MeetingNoteForm editing>
                             <input type="hidden" name="id" value={note.id} />
                             {noteFields(note)}
-                            <SubmitFeedback
-                              pendingLabel="更新中…"
-                              successLabel="更新しました"
-                            >
-                              更新する
-                            </SubmitFeedback>
-                          </form>
+                          </MeetingNoteForm>
                         </details>
                       </div>
                     </article>
@@ -2628,12 +2667,12 @@ function MemberDetail({
             <h3>1on1履歴</h3>
             {notes.length ? (
               notes.map((n) => (
-                <div className="mini-record" key={n.id}>
+                <a className="mini-record" key={n.id} href={`/?view=notes&note=${n.id}`}>
                   <strong>
                     {fmt(n.heldAt)} · {n.recorder || "記録者未設定"}
                   </strong>
                   <p>{n.topics}</p>
-                </div>
+                </a>
               ))
             ) : (
               <p>記録はまだありません。</p>

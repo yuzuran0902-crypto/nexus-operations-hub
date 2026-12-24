@@ -6,7 +6,6 @@ import { getDb } from "@/db";
 import {
   actions,
   followTasks,
-  meetingNotes,
   meetings,
   members,
   projectMembers,
@@ -107,63 +106,6 @@ export async function cancelMeeting(form: FormData) {
     .update(members)
     .set({ nextMeetingAt })
     .where(eq(members.id, meeting.memberId));
-  revalidatePath("/");
-}
-
-export async function addMeetingNote(form: FormData) {
-  await requireNexusSession();
-  const memberId = Number(value(form, "memberId"));
-  const heldAt = value(form, "heldAt");
-  if (!memberId || !heldAt) throw new Error("メンバーと実施日は必須です");
-  await getDb()
-    .insert(meetingNotes)
-    .values({
-      memberId,
-      heldAt,
-      recentState: value(form, "recentState"),
-      topics: value(form, "topics"),
-      concerns: value(form, "concerns"),
-      positives: value(form, "positives"),
-      otherNote: value(form, "otherNote"),
-      recorder: value(form, "recorder"),
-      memberAction: value(form, "memberAction"),
-      operatorAction: value(form, "operatorAction"),
-      transcriptText: value(form, "transcriptText"),
-      externalUrl: value(form, "externalUrl"),
-      createdAt: new Date().toISOString(),
-    });
-  await getDb()
-    .update(members)
-    .set({ lastMeetingAt: heldAt })
-    .where(eq(members.id, memberId));
-  revalidatePath("/");
-}
-
-export async function updateMeetingNote(form: FormData) {
-  await requireNexusSession();
-  const id = Number(value(form, "id"));
-  const memberId = Number(value(form, "memberId"));
-  const heldAt = value(form, "heldAt");
-  await getDb()
-    .update(meetingNotes)
-    .set({
-      heldAt,
-      recentState: value(form, "recentState"),
-      topics: value(form, "topics"),
-      concerns: value(form, "concerns"),
-      positives: value(form, "positives"),
-      otherNote: value(form, "otherNote"),
-      recorder: value(form, "recorder"),
-      memberAction: value(form, "memberAction"),
-      operatorAction: value(form, "operatorAction"),
-      transcriptText: value(form, "transcriptText"),
-      externalUrl: value(form, "externalUrl"),
-    })
-    .where(eq(meetingNotes.id, id));
-  await getDb()
-    .update(members)
-    .set({ lastMeetingAt: heldAt })
-    .where(eq(members.id, memberId));
   revalidatePath("/");
 }
 

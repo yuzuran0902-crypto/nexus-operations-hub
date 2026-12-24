@@ -6,7 +6,7 @@ const FIRST_PARTY_COOKIE_NAME = "nexus_session_first_party";
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 
 export const NEXUS_OPERATOR_NAMES = [
-  "奥歯", "血反吐", "ハム", "おべんじょ", "カタナ", "ティーバー", "ぼるで", "あかね", "ハスラー",
+  "奥歯", "血反吐", "ハム", "おべんじょ", "カタナ", "ティーバー", "ぼるで", "あかね", "ハスラー", "おじさんず",
 ] as const;
 
 function requiredSessionSecret() {

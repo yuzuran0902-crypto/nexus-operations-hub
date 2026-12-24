@@ -108,6 +108,15 @@ button:disabled {
   background: #9f3f2e;
 }
 
+.note-save-error,
+.panel p.note-save-error {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #fce8e3;
+  color: #8e3828;
+}
+
 .save-result-banner div,
 .deployment-recovered {
   line-height: 1.5;
