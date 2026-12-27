@@ -31,25 +31,6 @@ import {
   projects,
   settings,
 } from "@/db/schema";
-import {
-  addMember,
-  addProject,
-  archiveMember,
-  cancelMeeting,
-  deleteUnscheduledOneOnOne,
-  deleteNa,
-  syncMeetingToGoogle,
-  scheduleFollowOneOnOne,
-  syncProjectToGoogle,
-  updateNa,
-  updateNaStatus,
-  updateFollowTask,
-  updateMember,
-  updateMemberOwner,
-  updateOwnOperatorProfile,
-  updateProject,
-  updateSettings,
-} from "./actions";
 import { requireChatGPTUser } from "./chatgpt-auth";
 import { SubmitFeedback } from "@/components/submit-feedback";
 import { GoogleCalendarIcon } from "@/components/google-calendar-icon";
@@ -63,7 +44,6 @@ import { NaImageField } from "@/components/na-image-field";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { NaCopySelector } from "@/components/na-copy-selector";
 import { NaDestinationFields } from "@/components/na-destination-fields";
-import { MeetingNoteForm } from "@/components/meeting-note-form";
 
 export const dynamic = "force-dynamic";
 const labels: Record<string, string> = {
@@ -483,7 +463,7 @@ function FormBox({
   confirmWhenChecked,
 }: {
   label: string;
-  action: string | ((form: FormData) => Promise<void>);
+  action: string;
   children: React.ReactNode;
   compact?: boolean;
   confirmMessage?: string;
@@ -523,13 +503,7 @@ function FormBox({
         <Plus size={17} />
         {label}
       </summary>
-      {action === "/api/meeting-notes" ? (
-        <MeetingNoteForm back={back}>{fields}</MeetingNoteForm>
-      ) : typeof action === "string" ? (
-        <NativeSubmitForm action={action}>{formContent}</NativeSubmitForm>
-      ) : (
-        <form action={action}>{formContent}</form>
-      )}
+      <NativeSubmitForm action={action}>{formContent}</NativeSubmitForm>
     </details>
   );
 }
@@ -559,9 +533,11 @@ function GoogleSyncOption({
 function MeetingActions({
   meeting,
   googleConnected,
+  noteId,
 }: {
   meeting: typeof meetings.$inferSelect;
   googleConnected: boolean;
+  noteId?: number;
 }) {
   const synced =
       meeting.googleSyncStatus === "同期済み" && Boolean(meeting.googleEventId),
@@ -585,12 +561,12 @@ function MeetingActions({
             <span className="calendar-button-label">カレンダー追加済み</span>
           </button>
         ) : (
-          <form className="calendar-sync-form" action={syncMeetingToGoogle}>
+          <NativeSubmitForm className="calendar-sync-form" action="/api/save?op=syncMeetingToGoogle">
             <input type="hidden" name="id" value={meeting.id} />
             <SubmitFeedback
               className="small-button calendar-icon-button"
               pendingLabel="反映中…"
-              successLabel="Googleカレンダーへ反映しました"
+
               confirmMessage={
                 meeting.googleEventId
                   ? "Googleカレンダーの1on1予定を更新しますか？"
@@ -600,9 +576,17 @@ function MeetingActions({
               <GoogleCalendarIcon />
               <span className="calendar-button-label">{syncLabel}</span>
             </SubmitFeedback>
-          </form>
+          </NativeSubmitForm>
         ))}
       <div className="meeting-row-actions">
+        <a
+          className="meeting-action-icon"
+          href={noteId ? `/?view=notes&note=${noteId}` : `/?view=notes&fromMeeting=${meeting.id}#record-create`}
+          aria-label={noteId ? "面談記録を開く" : "面談記録を書く"}
+          title={noteId ? "面談記録を開く" : "面談記録を書く"}
+        >
+          <ClipboardCheck size={17} />
+        </a>
         <details className="meeting-edit">
           <summary
             className="meeting-action-icon"
@@ -611,7 +595,7 @@ function MeetingActions({
           >
             <Pencil size={17} />
           </summary>
-          <form action="/api/meetings/update" method="post">
+          <NativeSubmitForm action="/api/meetings/update">
             <input type="hidden" name="id" value={meeting.id} />
             <Select
               label="1on1の種類"
@@ -635,18 +619,18 @@ function MeetingActions({
             <Area label="メモ" name="note" defaultValue={meeting.note} />
             <SubmitFeedback
               pendingLabel="更新中…"
-              successLabel="予定を更新しました"
+
             >
               変更を保存
             </SubmitFeedback>
-          </form>
+          </NativeSubmitForm>
         </details>
-        <form className="cancel-meeting-form" action={cancelMeeting}>
+        <NativeSubmitForm className="cancel-meeting-form" action="/api/save?op=cancelMeeting">
           <input type="hidden" name="id" value={meeting.id} />
           <SubmitFeedback
             className="danger-button meeting-action-icon"
             pendingLabel="削除中…"
-            successLabel="1on1予定を削除しました"
+
             confirmMessage={
               meeting.googleEventId
                 ? "アプリとGoogleカレンダーから、この1on1予定を削除しますか？ この操作は元に戻せません。"
@@ -657,7 +641,7 @@ function MeetingActions({
           >
             <Trash2 size={17} />
           </SubmitFeedback>
-        </form>
+        </NativeSubmitForm>
       </div>
     </div>
   );
@@ -696,12 +680,12 @@ function ProjectGoogleSync({
           <span className="calendar-button-label">カレンダー追加済み</span>
         </button>
       ) : (
-        <form action={syncProjectToGoogle}>
+        <NativeSubmitForm action="/api/save?op=syncProjectToGoogle">
           <input type="hidden" name="id" value={project.id} />
           <SubmitFeedback
             className="calendar-icon-button"
             pendingLabel="反映中…"
-            successLabel="Googleカレンダーへ反映しました"
+
             confirmMessage={
               project.googleEventId
                 ? "Googleカレンダーのイベントを更新しますか？"
@@ -711,7 +695,7 @@ function ProjectGoogleSync({
             <GoogleCalendarIcon />
             <span className="calendar-button-label">{syncLabel}</span>
           </SubmitFeedback>
-        </form>
+        </NativeSubmitForm>
       )}
     </section>
   );
@@ -924,6 +908,11 @@ export default async function Home({
   const selectedNote = view === "notes" && typeof p.note === "string"
     ? nts.find(({ note }) => String(note.id) === p.note)
     : undefined;
+  const sourceMeeting = view === "notes" && typeof p.fromMeeting === "string"
+    ? mts.find(({ meeting }) => String(meeting.id) === p.fromMeeting)
+    : undefined;
+  const noteByMeeting = new Map(nts.filter(({ note }) => note.meetingId !== null)
+    .map(({ note }) => [note.meetingId, note.id]));
   const displayedNotes = selectedNote
     ? [selectedNote, ...nts.filter(({ note }) => note.id !== selectedNote.note.id)]
     : nts;
@@ -976,14 +965,20 @@ export default async function Home({
   );
   const noteFields = (n?: typeof meetingNotes.$inferSelect) => (
     <>
-      {!n && memberSelect()}
+      {!n && (sourceMeeting ? (
+        <div className="field">
+          <span>相手</span>
+          <strong>{sourceMeeting.member.name}</strong>
+          <input type="hidden" name="meetingId" value={sourceMeeting.meeting.id} />
+        </div>
+      ) : memberSelect())}
       <div className="form-grid">
         <Field
           label="日付"
           name="heldAt"
           type="date"
           required
-          defaultValue={n?.heldAt ?? now}
+          defaultValue={n?.heldAt ?? sourceMeeting?.meeting.scheduledAt.slice(0, 10) ?? now}
         />
         <Field
           label="記録者"
@@ -1073,7 +1068,7 @@ export default async function Home({
     <FormBox
       compact
       label="企画・イベント"
-      action={addProject}
+      action="/api/save?op=addProject"
       confirmMessage="このイベントをGoogleカレンダーにも追加しますか？"
       confirmWhenChecked="syncToGoogle"
     >
@@ -1195,7 +1190,7 @@ export default async function Home({
           </div>
         </header>
         <div className="content">
-          {p.saved === "meeting" && <SaveResultBanner kind="success" />}
+          {p.saved === "meeting" && p.syncWarning !== "1" && <SaveResultBanner kind="success" />}
           {p.saveError === "meeting" && <SaveResultBanner kind="error" />}
           {p.saved === "na" && (
             <SaveResultBanner kind="success" itemLabel="NA" />
@@ -1205,6 +1200,15 @@ export default async function Home({
           )}
           {p.saveError === "note" && (
             <SaveResultBanner kind="error" itemLabel="面談記録" />
+          )}
+          {p.saved === "change" && p.syncWarning !== "1" && (
+            <SaveResultBanner kind="success" itemLabel="変更" />
+          )}
+          {p.saveError === "change" && (
+            <SaveResultBanner kind="error" itemLabel="変更" />
+          )}
+          {p.syncWarning === "1" && (
+            <SaveResultBanner kind="warning" />
           )}
 
           {view === "profile" && operatorProfile && (
@@ -1227,9 +1231,9 @@ export default async function Home({
                   </p>
                 </div>
               </section>
-              <form
+              <NativeSubmitForm
                 className="panel operator-profile-form"
-                action={updateOwnOperatorProfile}
+                action="/api/save?op=updateOwnOperatorProfile"
               >
                 <h3>プロフィールを編集</h3>
                 <EmojiSelect
@@ -1245,11 +1249,11 @@ export default async function Home({
                 />
                 <SubmitFeedback
                   pendingLabel="更新中…"
-                  successLabel="プロフィールを更新しました"
+
                 >
                   変更を保存
                 </SubmitFeedback>
-              </form>
+              </NativeSubmitForm>
             </>
           )}
           {view === "profile" && !operatorProfile && (
@@ -1481,6 +1485,9 @@ export default async function Home({
                     <Area label="メモ" name="note" />
                     <GoogleSyncOption connected={googleConnected} meet />
                   </FormBox>
+                  <a className="note-create-link" href="/?view=notes&newNote=1#record-create">
+                    <Plus size={17} /> 面談記録
+                  </a>
                   {quickTask}
                 </div>
               </Intro>
@@ -1550,6 +1557,7 @@ export default async function Home({
                       <MeetingActions
                         meeting={meeting}
                         googleConnected={googleConnected}
+                        noteId={noteByMeeting.get(meeting.id)}
                       />
                       {meeting.note && (
                         <p className="note-text">{meeting.note}</p>
@@ -1577,9 +1585,9 @@ export default async function Home({
                         <Badge tone="amber">日程未確定</Badge>
                       </div>
                       <div className="unscheduled-one-on-one-actions">
-                        <form
+                        <NativeSubmitForm
                           className="unscheduled-one-on-one-schedule"
-                          action={scheduleFollowOneOnOne}
+                          action="/api/save?op=scheduleFollowOneOnOne"
                         >
                           <input type="hidden" name="id" value={task.id} />
                           <select
@@ -1599,24 +1607,24 @@ export default async function Home({
                           />
                           <SubmitFeedback
                             pendingLabel="移動中…"
-                            successLabel="1on1予定へ移動しました"
+
                           >
                             日程を確定
                           </SubmitFeedback>
-                        </form>
-                        <form action={deleteUnscheduledOneOnOne}>
+                        </NativeSubmitForm>
+                        <NativeSubmitForm action="/api/save?op=deleteUnscheduledOneOnOne">
                           <input type="hidden" name="id" value={task.id} />
                           <SubmitFeedback
                             className="danger-button meeting-action-icon"
                             pendingLabel="削除中…"
-                            successLabel="日程未確定の1on1を削除しました"
+
                             confirmMessage={`${member.name}の日程未確定1on1を削除しますか？ この操作は元に戻せません。`}
                             ariaLabel="日程未確定の1on1を削除"
                             title="日程未確定の1on1を削除"
                           >
                             <Trash2 size={17} />
                           </SubmitFeedback>
-                        </form>
+                        </NativeSubmitForm>
                       </div>
                     </article>
                   ))
@@ -1690,11 +1698,20 @@ export default async function Home({
                     label="1on1記録をまとめてコピー"
                     emptyLabel="コピーできる1on1記録がありません"
                   />
-                  <FormBox label="記録を作成" action="/api/meeting-notes">
-                    {noteFields()}
-                  </FormBox>
+                  {!sourceMeeting && p.newNote !== "1" && (
+                    <FormBox label="記録を作成" action="/api/meeting-notes">
+                      {noteFields()}
+                    </FormBox>
+                  )}
                 </div>
               </Intro>
+              {(sourceMeeting || p.newNote === "1") && (
+                <NativeSubmitForm action="/api/meeting-notes" className="panel note-create-form" id="record-create">
+                  <h3>面談記録を書く</h3>
+                  {noteFields()}
+                  <SubmitFeedback>保存する</SubmitFeedback>
+                </NativeSubmitForm>
+              )}
               <section className="timeline">
                 {displayedNotes.length ? (
                   displayedNotes.map(({ note, member }) => (
@@ -1771,10 +1788,11 @@ export default async function Home({
                         )}
                         <details className="inline-edit">
                           <summary>記録を編集</summary>
-                          <MeetingNoteForm editing>
+                          <NativeSubmitForm action="/api/meeting-notes">
                             <input type="hidden" name="id" value={note.id} />
                             {noteFields(note)}
-                          </MeetingNoteForm>
+                            <SubmitFeedback pendingLabel="更新中…">更新する</SubmitFeedback>
+                          </NativeSubmitForm>
                         </details>
                       </div>
                     </article>
@@ -1811,7 +1829,7 @@ export default async function Home({
                     {selectedAction.status}
                   </Badge>
                 </div>
-                <form action={updateNa}>
+                <NativeSubmitForm action="/api/save?op=updateNa">
                   <input
                     type="hidden"
                     name="actionIds"
@@ -1896,12 +1914,12 @@ export default async function Home({
                   </section>
                   <SubmitFeedback
                     pendingLabel="更新中…"
-                    successLabel="NAを更新しました"
+
                   >
                     変更と成果を保存
                   </SubmitFeedback>
-                </form>
-                <form className="na-delete-form" action={deleteNa}>
+                </NativeSubmitForm>
+                <NativeSubmitForm className="na-delete-form" action="/api/save?op=deleteNa">
                   <input
                     type="hidden"
                     name="actionIds"
@@ -1915,7 +1933,7 @@ export default async function Home({
                   <SubmitFeedback
                     className="danger-button"
                     pendingLabel="削除中…"
-                    successLabel="NAを削除しました"
+
                     confirmMessage={
                       actionScope === "mine"
                         ? `このNAを${selectedAction.members[0]}から削除しますか？`
@@ -1925,7 +1943,7 @@ export default async function Home({
                     <Trash2 size={17} />
                     NAを削除
                   </SubmitFeedback>
-                </form>
+                </NativeSubmitForm>
               </section>
               <a
                 className="page-back-arrow bottom"
@@ -1973,7 +1991,7 @@ export default async function Home({
                           <strong>{item.title}</strong>
                           <span>{`対象 ${compactNames(item.members)} · 担当 ${compactNames(item.assignees)} · 期限 ${fmt(item.dueAt)}${resultText ? " · 成果あり" : ""}`}</span>
                         </a>
-                        <form className="na-status-form" action={updateNaStatus}>
+                        <NativeSubmitForm className="na-status-form" action="/api/save?op=updateNaStatus">
                           <input
                             type="hidden"
                             name="actionIds"
@@ -1998,11 +2016,11 @@ export default async function Home({
                           <SubmitFeedback
                             className="na-status-save"
                             pendingLabel="保存中…"
-                            successLabel="状況を更新しました"
+
                           >
                             保存
                           </SubmitFeedback>
-                        </form>
+                        </NativeSubmitForm>
                         <div className="na-row-actions">
                           <CopyTextButton
                             text={resultText ? `【NA成果】\n\n${resultText}` : ""}
@@ -2013,7 +2031,7 @@ export default async function Home({
                             <Pencil size={16} />
                             編集
                           </a>
-                          <form action={deleteNa}>
+                          <NativeSubmitForm action="/api/save?op=deleteNa">
                             <input
                               type="hidden"
                               name="actionIds"
@@ -2027,7 +2045,7 @@ export default async function Home({
                             <SubmitFeedback
                               className="na-row-delete"
                               pendingLabel="削除中…"
-                              successLabel="NAを削除しました"
+
                               confirmMessage={
                                 actionScope === "mine"
                                   ? `${item.members[0]}の「${item.title}」を削除しますか？`
@@ -2037,7 +2055,7 @@ export default async function Home({
                               <Trash2 size={16} />
                               削除
                             </SubmitFeedback>
-                          </form>
+                          </NativeSubmitForm>
                         </div>
                       </article>
                     );
@@ -2219,7 +2237,7 @@ export default async function Home({
                     title="メンバー管理"
                     sub={`研修生${shownMs.length}名を表示しています。`}
                   >
-                    <FormBox label="メンバーを追加" action={addMember}>
+                    <FormBox label="メンバーを追加" action="/api/save?op=addMember">
                       <Field label="名前" name="name" required />
                       <EmojiSelect />
                       <input type="hidden" name="category" value="研修生" />
@@ -2327,7 +2345,7 @@ export default async function Home({
               )}
               {settingsTab === "notifications" && (
                 <section className="settings-grid">
-                  <form action={updateSettings} className="panel">
+                  <NativeSubmitForm action="/api/save?op=updateSettings" className="panel">
                     <h2>1on1フォロー通知</h2>
                     <p>
                       「継続フォロー対象」の研修生だけを、前回1on1から指定日数で確認候補にします。
@@ -2339,7 +2357,7 @@ export default async function Home({
                       defaultValue={staleDays}
                     />
                     <SubmitFeedback>設定を保存</SubmitFeedback>
-                  </form>
+                  </NativeSubmitForm>
                 </section>
               )}
               {settingsTab === "permissions" && (
@@ -2528,7 +2546,7 @@ function MemberDetail({
       <section className="detail-grid">
         {editable ? (
           <div>
-            <form className="panel" action={updateMember}>
+            <NativeSubmitForm className="panel" action="/api/save?op=updateMember">
               <h3>プロフィール・状態を編集</h3>
               <input type="hidden" name="id" value={member.id} />
               <Field label="名前" name="name" defaultValue={member.name} />
@@ -2595,15 +2613,15 @@ function MemberDetail({
               />
               <SubmitFeedback
                 pendingLabel="更新中…"
-                successLabel="変更を保存しました"
+
               >
                 変更を保存
               </SubmitFeedback>
-            </form>
+            </NativeSubmitForm>
             {member.category === "研修生" && member.status !== "活動終了" && (
-              <form
+              <NativeSubmitForm
                 className="member-archive-form panel"
-                action={archiveMember}
+                action="/api/save?op=archiveMember"
               >
                 <input type="hidden" name="id" value={member.id} />
                 <h3>研修生を削除</h3>
@@ -2613,20 +2631,20 @@ function MemberDetail({
                 <SubmitFeedback
                   className="danger-button"
                   pendingLabel="削除中…"
-                  successLabel="活動終了に変更しました"
+
                   confirmMessage={`${member.name}を削除しますか？過去の記録は残ります。`}
                 >
                   <Trash2 size={17} />
                   削除（活動終了）
                 </SubmitFeedback>
-              </form>
+              </NativeSubmitForm>
             )}
           </div>
         ) : (
           <div className="panel profile-summary">
             <h3>基本情報</h3>
             {member.category === "研修生" && (
-              <form className="owner-quick-edit" action={updateMemberOwner}>
+              <NativeSubmitForm className="owner-quick-edit" action="/api/save?op=updateMemberOwner">
                 <input type="hidden" name="id" value={member.id} />
                 <label className="field">
                   <span>担当準運営</span>
@@ -2642,11 +2660,11 @@ function MemberDetail({
                 </label>
                 <SubmitFeedback
                   pendingLabel="保存中…"
-                  successLabel="担当準運営を変更しました"
+
                 >
                   担当を保存
                 </SubmitFeedback>
-              </form>
+              </NativeSubmitForm>
             )}
             <p>
               <strong>興味・関心</strong>
@@ -2777,7 +2795,7 @@ function ProjectDetail({
           )}
         </div>
       </section>
-      <form className="panel project-form" action={updateProject}>
+      <NativeSubmitForm className="panel project-form" action="/api/save?op=updateProject">
         <input type="hidden" name="id" value={p.id} />
         <Field label="企画名" name="name" defaultValue={p.name} />
         <Area label="企画概要" name="summary" defaultValue={p.summary} />
@@ -2866,11 +2884,11 @@ function ProjectDetail({
         </fieldset>
         <SubmitFeedback
           pendingLabel="更新中…"
-          successLabel="企画情報を更新しました"
+
         >
           企画情報を更新
         </SubmitFeedback>
-      </form>
+      </NativeSubmitForm>
       {googleConnected && p.targetAt && <ProjectGoogleSync project={p} />}
       <a
         className="page-back-arrow bottom"
@@ -2990,7 +3008,7 @@ function Calendar({
             <Area label="メモ" name="note" />
             <GoogleSyncOption connected={googleConnected} meet />
           </FormBox>
-          <FormBox label="イベントを追加" action={addProject}>
+          <FormBox label="イベントを追加" action="/api/save?op=addProject">
             <Field label="イベント名" name="name" required />
             <label className="field">
               <span>主担当研修生</span>

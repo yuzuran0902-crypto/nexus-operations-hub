@@ -1,6 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { meetingNotes, members } from "@/db/schema";
+import { meetingNotes, meetings, members } from "@/db/schema";
 import { getNexusSessionName } from "@/lib/nexus-auth";
 
 export async function POST(request: Request) {
@@ -58,7 +58,16 @@ export async function POST(request: Request) {
       : undefined;
     if (editing && !previous) return fail("編集する面談記録が見つかりません。", 404);
 
-    const memberId = previous?.memberId ?? Number(value("memberId"));
+    const meetingId = !editing && form.has("meetingId") ? Number(value("meetingId")) : null;
+    const meeting = meetingId
+      ? await db.select({ memberId: meetings.memberId }).from(meetings)
+        .where(and(eq(meetings.id, meetingId), ne(meetings.status, "キャンセル"))).get()
+      : undefined;
+    if (!editing && form.has("meetingId") && !meeting) {
+      return fail("関連する1on1予定が見つかりません。", 404);
+    }
+
+    const memberId = previous?.memberId ?? meeting?.memberId ?? Number(value("memberId"));
     if (!Number.isSafeInteger(memberId) || memberId < 1) {
       return fail("対象メンバーを選んでください。", 400);
     }
@@ -69,7 +78,7 @@ export async function POST(request: Request) {
     }
     const saveRecord = previous
       ? db.update(meetingNotes).set(record).where(eq(meetingNotes.id, previous.id)).returning({ id: meetingNotes.id })
-      : db.insert(meetingNotes).values({ ...record, memberId, createdAt: new Date().toISOString() }).returning({ id: meetingNotes.id });
+      : db.insert(meetingNotes).values({ ...record, memberId, meetingId, createdAt: new Date().toISOString() }).returning({ id: meetingNotes.id });
     const latestDate = sql<string>`(SELECT max(${meetingNotes.heldAt}) FROM ${meetingNotes} WHERE ${meetingNotes.memberId} = ${memberId})`;
     const [saved] = await db.batch([
       saveRecord,
@@ -91,7 +100,7 @@ export async function POST(request: Request) {
       ? Response.json({ location: notesUrl.pathname + notesUrl.search })
       : Response.redirect(notesUrl, 303);
   } catch (error) {
-    console.error("Failed to save meeting note", error);
+    console.error("Failed to save meeting note", error instanceof Error ? error.name : "UnknownError");
     return fail("面談記録を保存できませんでした。もう一度お試しください。", 500);
   }
 }

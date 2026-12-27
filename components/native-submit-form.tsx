@@ -1,27 +1,28 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { createContext, useRef, useState, type ComponentProps } from "react";
+
+export const SavePendingContext = createContext(false);
 
 export function NativeSubmitForm({
   action,
   children,
-}: {
-  action: string;
-  children: React.ReactNode;
-}) {
+  ...props
+}: Omit<ComponentProps<"form">, "action" | "method" | "onSubmit"> & { action: string }) {
   const submitting = useRef(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
 
   return (
     <form
+      {...props}
       action={action}
       method="post"
       onSubmit={async (event) => {
         event.preventDefault();
         if (submitting.current) return;
         submitting.current = true;
-        setError(false);
+        setError("");
         setPending(true);
         const form = event.currentTarget;
         const submissionInput = form.elements.namedItem("submissionId");
@@ -32,44 +33,31 @@ export function NativeSubmitForm({
           submissionInput.value = `${new Date().toISOString()}--${crypto.randomUUID()}`;
         }
         try {
+          const body = new URLSearchParams();
+          for (const [name, value] of new FormData(form)) {
+            if (typeof value === "string") body.append(name, value);
+          }
           const response = await fetch(action, {
             method: "POST",
-            body: new FormData(form),
+            body,
+            headers: { Accept: "application/json" },
             credentials: "same-origin",
           });
-          window.location.assign(response.url || window.location.href);
+          const result = await response.json<{ location?: string; error?: string }>();
+          if (response.ok && typeof result.location === "string") {
+            window.location.assign(result.location);
+            return;
+          }
+          setError(result.error || "保存できませんでした。もう一度お試しください。");
         } catch {
-          submitting.current = false;
-          setPending(false);
-          setError(true);
-          window.setTimeout(() => setError(false), 12_000);
+          setError("保存結果を確認できませんでした。通信状態と一覧を確認してください。");
         }
+        submitting.current = false;
+        setPending(false);
       }}
     >
-      {children}
-      {pending && (
-        <div
-          className="native-save-overlay"
-          role="status"
-          aria-live="assertive"
-        >
-          <section>
-            <span className="native-save-spinner" aria-hidden="true" />
-            <strong>保存中です</strong>
-            <p>全員分を反映しています。このままお待ちください。</p>
-          </section>
-        </div>
-      )}
-      {error && (
-        <div className="save-result-banner error" role="alert">
-          <div>
-            <strong>保存できませんでした</strong>
-            <span>
-              通信状態を確認して、もう一度お試しください。この表示は12秒間残ります。
-            </span>
-          </div>
-        </div>
-      )}
+      <SavePendingContext.Provider value={pending}>{children}</SavePendingContext.Provider>
+      {error && <p className="save-form-error" role="alert">{error}</p>}
     </form>
   );
 }

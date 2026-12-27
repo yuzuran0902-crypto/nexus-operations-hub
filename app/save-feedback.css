@@ -108,13 +108,37 @@ button:disabled {
   background: #9f3f2e;
 }
 
-.note-save-error,
-.panel p.note-save-error {
-  margin: 12px 0;
+.save-result-banner.warning {
+  background: #735111;
+}
+
+.save-form-error,
+.panel p.save-form-error {
   padding: 10px 12px;
+  margin: 10px 0 0;
   border-radius: 9px;
   background: #fce8e3;
   color: #8e3828;
+  overflow-wrap: anywhere;
+}
+
+.note-create-form {
+  max-width: 900px;
+  margin-bottom: 20px;
+  scroll-margin-top: 100px;
+}
+
+.note-create-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  color: #176c5b;
+  font-weight: 750;
 }
 
 .save-result-banner div,

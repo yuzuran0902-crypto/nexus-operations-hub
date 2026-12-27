@@ -1,40 +1,21 @@
 import { createNa } from "@/lib/na";
-import { safeReturnTo } from "@/lib/nexus-auth";
-
-function returnUrl(request: Request) {
-  const requestUrl = new URL(request.url);
-  const referer = request.headers.get("referer");
-  if (!referer) return new URL("/", requestUrl.origin);
-
-  try {
-    const candidate = new URL(referer);
-    if (candidate.origin !== requestUrl.origin) return new URL("/", requestUrl.origin);
-    return new URL(safeReturnTo(`${candidate.pathname}${candidate.search}`), requestUrl.origin);
-  } catch {
-    return new URL("/", requestUrl.origin);
-  }
-}
+import { saveResponse } from "@/lib/save-response";
 
 export async function POST(request: Request) {
-  const destination = returnUrl(request);
-  destination.searchParams.delete("saved");
-  destination.searchParams.delete("saveError");
-
+  const result = saveResponse(request, "/?view=actions", "na");
+  if (result.invalidOrigin) return result.failure("アプリを開き直してください。", 403);
   try {
     const form = await request.formData();
     await createNa(form, String(form.get("naMode")) === "follow" ? "follow" : "action");
-    destination.searchParams.set(
-      "saved",
-      String(form.get("naDestination")) === "1on1設定" ? "meeting" : "na",
-    );
-  } catch (error) {
-    console.error("Failed to create NA", error);
-    if (error instanceof Error && error.message === "ログインが必要です") {
-      const returnTo = safeReturnTo(`${destination.pathname}${destination.search}`);
-      return Response.redirect(new URL(`/login?returnTo=${encodeURIComponent(returnTo)}`, destination.origin), 303);
+    if (form.get("naDestination") === "1on1設定") {
+      return result.success("/?view=meetings&saved=meeting");
     }
-    destination.searchParams.set("saveError", "na");
+    return result.success();
+  } catch (error) {
+    console.error("Failed to create NA", error instanceof Error ? error.name : "UnknownError");
+    if (error instanceof Error && error.message === "ログインが必要です") {
+      return result.failure("ログインし直してから、もう一度お試しください。", 401);
+    }
+    return result.failure("NAを保存できませんでした。対象とタスク名を確認してください。", 500);
   }
-
-  return Response.redirect(destination, 303);
 }

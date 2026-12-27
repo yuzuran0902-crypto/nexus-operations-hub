@@ -1,6 +1,4 @@
-"use server";
-
-import { revalidatePath } from "next/cache";
+import "server-only";
 import { env } from "cloudflare:workers";
 import { getDb } from "@/db";
 import {
@@ -19,7 +17,7 @@ import {
   updateGoogleCalendarEvent,
 } from "@/lib/google-calendar";
 import { requireNexusSession } from "@/lib/nexus-auth";
-import { createMeeting, syncMeeting } from "@/lib/meeting-scheduling";
+import { syncMeeting } from "@/lib/meeting-scheduling";
 
 const value = (form: FormData, key: string) =>
   String(form.get(key) ?? "").trim();
@@ -48,24 +46,13 @@ export async function addMember(form: FormData) {
       privateNote: "",
       createdAt: new Date().toISOString(),
     });
-  revalidatePath("/");
-}
-
-export async function addMeeting(form: FormData) {
-  await createMeeting(form);
-  revalidatePath("/");
 }
 
 export async function syncMeetingToGoogle(form: FormData) {
   await requireNexusSession();
   const id = Number(value(form, "id"));
   if (!id) throw new Error("1on1予定が見つかりません");
-  try {
-    await syncMeeting(id);
-  } catch {
-    // 同期状態は「同期エラー」に更新済み。画面を壊さず再試行できるようにする。
-  }
-  revalidatePath("/");
+  await syncMeeting(id);
 }
 
 export async function cancelMeeting(form: FormData) {
@@ -106,7 +93,6 @@ export async function cancelMeeting(form: FormData) {
     .update(members)
     .set({ nextMeetingAt })
     .where(eq(members.id, meeting.memberId));
-  revalidatePath("/");
 }
 
 export async function updateMember(form: FormData) {
@@ -114,10 +100,12 @@ export async function updateMember(form: FormData) {
   const id = Number(value(form, "id"));
   if (!id) throw new Error("メンバーが見つかりません");
   const category = value(form, "category") || "研修生";
-  await getDb()
+  const name = value(form, "name");
+  if (!name) throw new Error("名前は必須です");
+  const [updated] = await getDb()
     .update(members)
     .set({
-      name: value(form, "name"),
+      name,
       discordId: value(form, "discordId"),
       accountId: value(form, "accountId") || null,
       avatarEmoji: value(form, "avatarEmoji"),
@@ -132,8 +120,9 @@ export async function updateMember(form: FormData) {
       recentUpdate: value(form, "recentUpdate"),
       privateNote: value(form, "privateNote"),
     })
-    .where(eq(members.id, id));
-  revalidatePath("/");
+    .where(eq(members.id, id))
+    .returning({ id: members.id });
+  if (!updated) throw new Error("メンバーが見つかりません");
 }
 
 export async function updateMemberOwner(form: FormData) {
@@ -141,8 +130,9 @@ export async function updateMemberOwner(form: FormData) {
   const id = Number(value(form, "id"));
   const owner = value(form, "owner");
   if (!id || !owner) throw new Error("研修生と担当準運営を選択してください");
-  await getDb().update(members).set({ owner }).where(eq(members.id, id));
-  revalidatePath("/");
+  const [updated] = await getDb().update(members).set({ owner }).where(eq(members.id, id))
+    .returning({ id: members.id });
+  if (!updated) throw new Error("研修生が見つかりません");
 }
 
 export async function archiveMember(form: FormData) {
@@ -164,7 +154,6 @@ export async function archiveMember(form: FormData) {
       nextMeetingAt: null,
     })
     .where(eq(members.id, id));
-  revalidatePath("/");
 }
 
 function actionIds(form: FormData) {
@@ -308,7 +297,6 @@ export async function updateNa(form: FormData) {
       details,
       assigneeName: value(form, "assigneeName") || "未割当",
     });
-    revalidatePath("/");
     return;
   }
   const normalizedGroupId = await normalizeLegacySiblings(form, ids);
@@ -321,7 +309,7 @@ export async function updateNa(form: FormData) {
     .from(actions)
     .where(inArray(actions.id, ids));
   const resultImageUrl = value(form, "resultImageUrl");
-  await getDb()
+  const updated = await getDb()
     .update(actions)
     .set({
       ...(memberGroupId ? { groupId: memberGroupId } : {}),
@@ -336,13 +324,14 @@ export async function updateNa(form: FormData) {
       resultImageUrl,
       updatedAt: new Date().toISOString(),
     })
-    .where(inArray(actions.id, ids));
+    .where(inArray(actions.id, ids))
+    .returning({ id: actions.id });
+  if (!updated.length) throw new Error("更新するNAが見つかりません");
   await removeStoredNaImages(
     previous
       .map((row) => row.resultImageUrl)
       .filter((url) => url && url !== resultImageUrl),
   );
-  revalidatePath("/");
 }
 
 export async function updateNaStatus(form: FormData) {
@@ -358,14 +347,14 @@ export async function updateNaStatus(form: FormData) {
     throw new Error("対応状況を確認してください");
   if (status === "1on1設定") {
     await moveNaToUnscheduledOneOnOne(ids);
-    revalidatePath("/");
     return;
   }
-  await getDb()
+  const updated = await getDb()
     .update(actions)
     .set({ status, updatedAt: new Date().toISOString() })
-    .where(inArray(actions.id, ids));
-  revalidatePath("/");
+    .where(inArray(actions.id, ids))
+    .returning({ id: actions.id });
+  if (!updated.length) throw new Error("更新するNAが見つかりません");
 }
 
 export async function deleteNa(form: FormData) {
@@ -379,7 +368,6 @@ export async function deleteNa(form: FormData) {
     .where(inArray(actions.id, ids));
   await getDb().delete(actions).where(inArray(actions.id, ids));
   await removeStoredNaImages(rows.map((row) => row.resultImageUrl));
-  revalidatePath("/");
 }
 
 export async function updateOwnOperatorProfile(form: FormData) {
@@ -398,17 +386,6 @@ export async function updateOwnOperatorProfile(form: FormData) {
       challenges: value(form, "strengths"),
     })
     .where(eq(members.id, profile.id));
-  revalidatePath("/");
-}
-
-export async function updateFollowTask(form: FormData) {
-  await requireNexusSession();
-  const id = Number(value(form, "id"));
-  await getDb()
-    .update(followTasks)
-    .set({ status: value(form, "status") })
-    .where(eq(followTasks.id, id));
-  revalidatePath("/");
 }
 
 export async function scheduleFollowOneOnOne(form: FormData) {
@@ -422,24 +399,29 @@ export async function scheduleFollowOneOnOne(form: FormData) {
     .from(followTasks)
     .where(eq(followTasks.id, id))
     .get();
-  if (!task || task.kind !== "1on1")
+  if (!task || task.kind !== "1on1" || task.scheduledAt)
     throw new Error("日程未確定の1on1が見つかりません");
-  await db.batch([
-    db.insert(meetings).values({
-      memberId: task.memberId,
-      owner: task.operator,
-      meetingType: value(form, "meetingType") || task.meetingType || "重要",
+  const database = env.DB!;
+  const [created] = await database.batch([
+    database.prepare(`
+      INSERT INTO meetings (member_id, owner, meeting_type, scheduled_at, note, created_at)
+      SELECT member_id, operator, ?, ?, ?, ? FROM follow_tasks
+      WHERE id = ? AND kind = '1on1' AND scheduled_at IS NULL
+    `).bind(
+      value(form, "meetingType") || task.meetingType || "重要",
       scheduledAt,
-      note: [task.content, task.memo].filter(Boolean).join("\n"),
-      createdAt: new Date().toISOString(),
-    }),
-    db.delete(followTasks).where(eq(followTasks.id, id)),
-    db
-      .update(members)
-      .set({ nextMeetingAt: scheduledAt.slice(0, 10) })
-      .where(eq(members.id, task.memberId)),
+      [task.content, task.memo].filter(Boolean).join("\n"),
+      new Date().toISOString(),
+      id,
+    ),
+    database.prepare(`
+      UPDATE members SET next_meeting_at = ? WHERE id = (
+        SELECT member_id FROM follow_tasks WHERE id = ? AND kind = '1on1' AND scheduled_at IS NULL
+      )
+    `).bind(scheduledAt.slice(0, 10), id),
+    database.prepare("DELETE FROM follow_tasks WHERE id = ? AND kind = '1on1' AND scheduled_at IS NULL").bind(id),
   ]);
-  revalidatePath("/");
+  if (!created.meta.changes) throw new Error("日程未確定の1on1が見つかりません");
 }
 
 export async function deleteUnscheduledOneOnOne(form: FormData) {
@@ -455,7 +437,6 @@ export async function deleteUnscheduledOneOnOne(form: FormData) {
   if (!task || task.kind !== "1on1" || task.scheduledAt)
     throw new Error("削除できる日程未確定の1on1が見つかりません");
   await db.delete(followTasks).where(eq(followTasks.id, id));
-  revalidatePath("/");
 }
 
 export async function addProject(form: FormData) {
@@ -496,8 +477,11 @@ export async function addProject(form: FormData) {
       .insert(projectMembers)
       .values(ids.map((memberId) => ({ projectId: created.id, memberId })));
   if (form.get("syncToGoogle") === "on" && value(form, "targetAt"))
-    await syncProject(created.id);
-  revalidatePath("/");
+    try {
+      await syncProject(created.id);
+    } catch {
+      return "sync-error";
+    }
 }
 
 async function syncProject(id: number) {
@@ -549,23 +533,27 @@ export async function syncProjectToGoogle(form: FormData) {
   const id = Number(value(form, "id"));
   if (!id) throw new Error("企画・イベントが見つかりません");
   await syncProject(id);
-  revalidatePath("/");
 }
 
 export async function updateProject(form: FormData) {
   await requireNexusSession();
   const id = Number(value(form, "id"));
-  const current = await getDb()
+  const db = getDb();
+  const current = await db
     .select()
     .from(projects)
     .where(eq(projects.id, id))
     .get();
-  await getDb()
+  if (!current) throw new Error("企画・イベントが見つかりません");
+  const leadMemberId = Number(value(form, "leadMemberId"));
+  const name = value(form, "name");
+  if (!leadMemberId || !name) throw new Error("企画名と主担当は必須です");
+  const update = db
     .update(projects)
     .set({
-      name: value(form, "name"),
+      name,
       summary: value(form, "summary"),
-      leadMemberId: Number(value(form, "leadMemberId")),
+      leadMemberId,
       eventAudience: value(form, "eventAudience") || "主担当メンバー",
       eventType: value(form, "eventType") || "内部イベント",
       operator: value(form, "operator"),
@@ -580,18 +568,17 @@ export async function updateProject(form: FormData) {
       updatedAt: new Date().toISOString(),
     })
     .where(eq(projects.id, id));
-  await getDb().delete(projectMembers).where(eq(projectMembers.projectId, id));
   const ids = [
     ...new Set([
-      Number(value(form, "leadMemberId")),
+      leadMemberId,
       ...form.getAll("memberIds").map(Number).filter(Boolean),
     ]),
   ].filter(Boolean);
-  if (ids.length)
-    await getDb()
-      .insert(projectMembers)
-      .values(ids.map((memberId) => ({ projectId: id, memberId })));
-  revalidatePath("/");
+  await db.batch([
+    update,
+    db.delete(projectMembers).where(eq(projectMembers.projectId, id)),
+    db.insert(projectMembers).values(ids.map((memberId) => ({ projectId: id, memberId }))),
+  ]);
 }
 
 export async function updateSettings(form: FormData) {
@@ -600,9 +587,7 @@ export async function updateSettings(form: FormData) {
     365,
     Math.max(7, Number(value(form, "staleDays")) || 30),
   );
-  await getDb()
-    .update(settings)
-    .set({ staleDays, updatedAt: new Date().toISOString() })
-    .where(eq(settings.id, 1));
-  revalidatePath("/");
+  const record = { staleDays, updatedAt: new Date().toISOString() };
+  await getDb().insert(settings).values({ id: 1, ...record })
+    .onConflictDoUpdate({ target: settings.id, set: record });
 }

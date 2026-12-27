@@ -16,26 +16,27 @@ export async function createMeeting(form: FormData) {
   const member = await db.select({ id: members.id }).from(members).where(eq(members.id, memberId)).get();
   if (!member) throw new Error("対象メンバーが見つかりません");
 
-  const [created] = await db.insert(meetings).values({
+  const [[created]] = await db.batch([
+    db.insert(meetings).values({
     memberId,
     owner: value(form, "owner") || operatorName,
     meetingType: value(form, "meetingType") || "定例",
     scheduledAt,
     note: value(form, "note"),
     createdAt: new Date().toISOString(),
-  }).returning({ id: meetings.id });
-
-  await db.update(members).set({ nextMeetingAt: scheduledAt.slice(0, 10) }).where(eq(members.id, memberId));
+    }).returning({ id: meetings.id }),
+    db.update(members).set({ nextMeetingAt: scheduledAt.slice(0, 10) }).where(eq(members.id, memberId)),
+  ]);
 
   if (form.get("syncToGoogle") === "on") {
     try {
       await syncMeeting(created.id);
     } catch {
-      // 1on1本体は保存済み。Google側だけ失敗した場合は一覧から再試行できる。
+      return { id: created.id, syncFailed: true };
     }
   }
 
-  return created.id;
+  return { id: created.id, syncFailed: false };
 }
 
 export async function syncMeeting(id: number) {
@@ -80,12 +81,14 @@ export async function updateMeeting(form: FormData) {
   const current = await db.select().from(meetings).where(eq(meetings.id, id)).get();
   if (!current) throw new Error("1on1予定が見つかりません");
 
-  await db.update(meetings).set({
+  await db.batch([
+    db.update(meetings).set({
     owner: value(form, "owner") || current.owner,
     meetingType: value(form, "meetingType") || current.meetingType,
     scheduledAt,
     note: value(form, "note"),
     googleSyncStatus: current.googleEventId ? "更新待ち" : "未同期",
-  }).where(eq(meetings.id, id));
-  await db.update(members).set({ nextMeetingAt: scheduledAt.slice(0, 10) }).where(eq(members.id, current.memberId));
+    }).where(eq(meetings.id, id)),
+    db.update(members).set({ nextMeetingAt: scheduledAt.slice(0, 10) }).where(eq(members.id, current.memberId)),
+  ]);
 }
