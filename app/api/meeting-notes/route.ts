@@ -1,6 +1,7 @@
 import { and, eq, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { meetingNotes, meetings, members } from "@/db/schema";
+import { meetingNoteDrafts, meetingNotes, meetings, members } from "@/db/schema";
+import { isNoteDraftId } from "@/lib/meeting-note-drafts";
 import { getNexusSessionName } from "@/lib/nexus-auth";
 
 export async function POST(request: Request) {
@@ -23,6 +24,10 @@ export async function POST(request: Request) {
 
     const form = await request.formData();
     const value = (key: string) => String(form.get(key) ?? "").trim();
+    const draftId = value("draftId");
+    if (form.has("draftOwner") && value("draftOwner") !== operator) {
+      return fail("ログイン中の名前が変わっています。元の名前で入り直してください。", 403);
+    }
     const heldAt = value("heldAt");
     const date = new Date(heldAt);
     if (
@@ -52,6 +57,14 @@ export async function POST(request: Request) {
     };
 
     const db = getDb();
+    if (draftId) {
+      if (!isNoteDraftId(draftId)) return fail("下書きを開き直してください。", 400);
+      const draft = await db.select({ owner: meetingNoteDrafts.owner, closed: meetingNoteDrafts.closed })
+        .from(meetingNoteDrafts).where(eq(meetingNoteDrafts.id, draftId)).get();
+      if (draft && (draft.owner !== operator || draft.closed)) {
+        return fail("この下書きはすでに保存されています。面談記録一覧をご確認ください。", 409);
+      }
+    }
     const editing = form.has("id");
     const previous = editing
       ? await db.select().from(meetingNotes).where(eq(meetingNotes.id, Number(value("id")) || 0)).get()
@@ -80,6 +93,18 @@ export async function POST(request: Request) {
       ? db.update(meetingNotes).set(record).where(eq(meetingNotes.id, previous.id)).returning({ id: meetingNotes.id })
       : db.insert(meetingNotes).values({ ...record, memberId, meetingId, createdAt: new Date().toISOString() }).returning({ id: meetingNotes.id });
     const latestDate = sql<string>`(SELECT max(${meetingNotes.heldAt}) FROM ${meetingNotes} WHERE ${meetingNotes.memberId} = ${memberId})`;
+    const closedDraft = draftId ? db.insert(meetingNoteDrafts).values({
+      id: draftId,
+      owner: operator,
+      fields: {},
+      revision: 0,
+      updatedAt: new Date().toISOString(),
+      closed: true,
+    }).onConflictDoUpdate({
+      target: meetingNoteDrafts.id,
+      set: { closed: true, fields: {} },
+      setWhere: eq(meetingNoteDrafts.owner, operator),
+    }) : undefined;
     const [saved] = await db.batch([
       saveRecord,
       db.update(members).set({
@@ -90,6 +115,7 @@ export async function POST(request: Request) {
           ELSE ${latestDate}
         END`,
       }).where(eq(members.id, memberId)),
+      ...(closedDraft ? [closedDraft] : []),
     ]);
     const note = saved[0];
     if (!note) return fail("編集する面談記録が見つかりません。", 404);

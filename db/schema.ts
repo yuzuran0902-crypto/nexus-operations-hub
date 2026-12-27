@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const members = sqliteTable("members", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -60,6 +60,15 @@ export const meetingNotes = sqliteTable("meeting_notes", {
   externalUrl: text("external_url").notNull().default(""),
   createdAt: text("created_at").notNull(),
 });
+
+export const meetingNoteDrafts = sqliteTable("meeting_note_drafts", {
+  id: text("id").primaryKey(),
+  owner: text("owner").notNull(),
+  fields: text("fields", { mode: "json" }).$type<Record<string, string>>().notNull(),
+  revision: integer("revision").notNull(),
+  updatedAt: text("updated_at").notNull(),
+  closed: integer("closed", { mode: "boolean" }).notNull().default(false),
+}, (table) => [index("meeting_note_drafts_owner").on(table.owner, table.closed)]);
 
 export const actions = sqliteTable("actions", {
   id: integer("id").primaryKey({ autoIncrement: true }),

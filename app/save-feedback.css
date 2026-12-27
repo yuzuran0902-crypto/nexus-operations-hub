@@ -128,6 +128,74 @@ button:disabled {
   scroll-margin-top: 100px;
 }
 
+.note-records, .note-drafts {
+  max-width: 900px;
+}
+
+.note-records {
+  display: grid;
+  gap: 10px;
+}
+
+.note-records .note-card {
+  padding: 0;
+}
+
+.note-card-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.note-card-summary::-webkit-details-marker {
+  display: none;
+}
+
+.note-card-summary time, .note-card-summary p {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.note-card-chevron {
+  margin-left: auto;
+  flex: none;
+}
+
+.note-card[open] .note-card-chevron {
+  transform: rotate(90deg);
+}
+
+.note-card-body {
+  border-top: 1px solid var(--line);
+  padding: 12px 14px 16px;
+  overflow-wrap: anywhere;
+}
+
+.note-card-body h4 {
+  margin: 12px 0 4px;
+}
+
+.note-draft-status, .panel p.note-draft-status {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.draft-list-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.draft-list-row > span {
+  color: #176c5b;
+  font-size: 14px;
+}
+
 .note-create-link {
   display: inline-flex;
   align-items: center;

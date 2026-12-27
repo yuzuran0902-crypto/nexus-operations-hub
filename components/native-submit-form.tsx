@@ -1,23 +1,29 @@
 "use client";
 
 import { createContext, useRef, useState, type ComponentProps } from "react";
+import type { NoteDraftOptions } from "@/lib/meeting-note-drafts";
+import { useNoteDraft } from "@/components/use-note-draft";
 
 export const SavePendingContext = createContext(false);
 
 export function NativeSubmitForm({
   action,
   children,
+  noteDraft,
   ...props
-}: Omit<ComponentProps<"form">, "action" | "method" | "onSubmit"> & { action: string }) {
+}: Omit<ComponentProps<"form">, "action" | "method" | "onSubmit"> & { action: string; noteDraft?: NoteDraftOptions }) {
   const submitting = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const draft = useNoteDraft(noteDraft);
 
   return (
     <form
       {...props}
+      ref={draft.formRef}
       action={action}
       method="post"
+      onInput={noteDraft ? (event) => draft.capture(event.currentTarget) : undefined}
       onSubmit={async (event) => {
         event.preventDefault();
         if (submitting.current) return;
@@ -37,6 +43,8 @@ export function NativeSubmitForm({
           for (const [name, value] of new FormData(form)) {
             if (typeof value === "string") body.append(name, value);
           }
+          if (draft.current.current) body.set("draftId", draft.current.current.id);
+          if (noteDraft) body.set("draftOwner", noteDraft.owner);
           const response = await fetch(action, {
             method: "POST",
             body,
@@ -45,6 +53,7 @@ export function NativeSubmitForm({
           });
           const result = await response.json<{ location?: string; error?: string }>();
           if (response.ok && typeof result.location === "string") {
+            draft.complete();
             window.location.assign(result.location);
             return;
           }
@@ -56,6 +65,7 @@ export function NativeSubmitForm({
         setPending(false);
       }}
     >
+      {noteDraft && <p className="note-draft-status" role="status">{draft.status || "入力内容は下書きに自動保存されます"}</p>}
       <SavePendingContext.Provider value={pending}>{children}</SavePendingContext.Provider>
       {error && <p className="save-form-error" role="alert">{error}</p>}
     </form>

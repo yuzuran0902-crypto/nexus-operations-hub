@@ -24,6 +24,7 @@ import {
   actions,
   followTasks,
   googleConnections,
+  meetingNoteDrafts,
   meetingNotes,
   meetings,
   members,
@@ -44,6 +45,7 @@ import { NaImageField } from "@/components/na-image-field";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { NaCopySelector } from "@/components/na-copy-selector";
 import { NaDestinationFields } from "@/components/na-destination-fields";
+import { isNoteDraftId, type NoteDraftOptions } from "@/lib/meeting-note-drafts";
 
 export const dynamic = "force-dynamic";
 const labels: Record<string, string> = {
@@ -461,6 +463,8 @@ function FormBox({
   compact = false,
   confirmMessage,
   confirmWhenChecked,
+  noteDraft,
+  open,
 }: {
   label: string;
   action: string;
@@ -468,6 +472,8 @@ function FormBox({
   compact?: boolean;
   confirmMessage?: string;
   confirmWhenChecked?: string;
+  noteDraft?: NoteDraftOptions;
+  open?: boolean;
 }) {
   const back = (
     <a className="back-arrow" href="" aria-label="戻る" title="戻る">
@@ -498,12 +504,12 @@ function FormBox({
     </>
   );
   return (
-    <details className={`modal ${compact ? "compact-modal" : ""}`}>
+    <details className={`modal ${compact ? "compact-modal" : ""}`} open={open}>
       <summary>
         <Plus size={17} />
         {label}
       </summary>
-      <NativeSubmitForm action={action}>{formContent}</NativeSubmitForm>
+      <NativeSubmitForm action={action} noteDraft={noteDraft}>{formContent}</NativeSubmitForm>
     </details>
   );
 }
@@ -905,12 +911,36 @@ export default async function Home({
     selectedAction =
       shownActions.find((item) => item.key === p.na) ??
       groupedAllActions.find((item) => item.key === p.na);
-  const selectedNote = view === "notes" && typeof p.note === "string"
-    ? nts.find(({ note }) => String(note.id) === p.note)
+  const drafts = ["profile", "notes", "dashboard"].includes(view)
+    ? await db.select({
+      id: meetingNoteDrafts.id,
+      revision: meetingNoteDrafts.revision,
+      fields: meetingNoteDrafts.fields,
+      updatedAt: meetingNoteDrafts.updatedAt,
+    }).from(meetingNoteDrafts)
+      .where(and(eq(meetingNoteDrafts.owner, user.displayName), eq(meetingNoteDrafts.closed, false)))
+      .orderBy(desc(meetingNoteDrafts.updatedAt))
+    : [];
+  const resumedDraft = view === "notes" && isNoteDraftId(p.draft)
+    ? drafts.find((draft) => draft.id === p.draft)
     : undefined;
-  const sourceMeeting = view === "notes" && typeof p.fromMeeting === "string"
-    ? mts.find(({ meeting }) => String(meeting.id) === p.fromMeeting)
+  const selectedNoteId = resumedDraft?.fields.id ?? p.note;
+  const selectedNote = view === "notes" && typeof selectedNoteId === "string"
+    ? nts.find(({ note }) => String(note.id) === selectedNoteId)
     : undefined;
+  const sourceMeetingId = resumedDraft?.fields.meetingId ?? p.fromMeeting;
+  const sourceMeeting = view === "notes" && typeof sourceMeetingId === "string"
+    ? mts.find(({ meeting }) => String(meeting.id) === sourceMeetingId)
+    : undefined;
+  const newDraft = resumedDraft && !resumedDraft.fields.id ? resumedDraft : undefined;
+  const defaultNewDraft = drafts.find(({ fields }) => !fields.id && !fields.meetingId);
+  const draftOptions = (scope: string, saved?: (typeof drafts)[number], fresh?: boolean): NoteDraftOptions => ({
+    owner: user.displayName, scope, saved, fresh,
+  });
+  const standaloneNoteForm = Boolean(sourceMeeting || p.newNote === "1" || newDraft);
+  const activeNewNote = newDraft ?? (sourceMeeting
+    ? drafts.find(({ fields }) => fields.meetingId === String(sourceMeeting.meeting.id) && !fields.id)
+    : p.freshDraft !== "1" ? defaultNewDraft : undefined);
   const noteByMeeting = new Map(nts.filter(({ note }) => note.meetingId !== null)
     .map(({ note }) => [note.meetingId, note.id]));
   const displayedNotes = selectedNote
@@ -969,9 +999,10 @@ export default async function Home({
         <div className="field">
           <span>相手</span>
           <strong>{sourceMeeting.member.name}</strong>
+          <input type="hidden" name="memberId" value={sourceMeeting.member.id} />
           <input type="hidden" name="meetingId" value={sourceMeeting.meeting.id} />
         </div>
-      ) : memberSelect())}
+      ) : memberSelect("memberId", Number(newDraft?.fields.memberId) || undefined))}
       <div className="form-grid">
         <Field
           label="日付"
@@ -1026,25 +1057,8 @@ export default async function Home({
     </>
   );
   const quickMeetingNote = (
-    <FormBox compact label="面談記録" action="/api/meeting-notes">
-      {memberSelect()}
-      <div className="form-grid">
-        <Field
-          label="実施日"
-          name="heldAt"
-          type="date"
-          required
-          defaultValue={now}
-        />
-        <Field
-          label="記録者"
-          name="recorder"
-          required
-          defaultValue={user.displayName}
-        />
-      </div>
-      <Area label="話した内容" name="topics" />
-      <Area label="メモ" name="otherNote" />
+    <FormBox compact label="面談記録" action="/api/meeting-notes" noteDraft={draftOptions("new", defaultNewDraft)}>
+      {noteFields()}
     </FormBox>
   );
   const quickTask = (
@@ -1258,8 +1272,32 @@ export default async function Home({
           )}
           {view === "profile" && !operatorProfile && (
             <section className="panel">
-              <h2>プロフィールが見つかりません</h2>
-              <p>ログイン中の名前と準運営プロフィールを確認してください。</p>
+              <h2>{user.displayName}</h2>
+            </section>
+          )}
+          {view === "profile" && (
+            <section className="panel spaced note-drafts">
+              <div className="panel-head">
+                <h3>面談記録の下書き</h3>
+                <a href="/?view=notes&newNote=1&freshDraft=1#record-create">新しく書く</a>
+              </div>
+              {drafts.length ? drafts.map((draft) => {
+                const note = nts.find(({ note }) => String(note.id) === draft.fields.id);
+                const meeting = mts.find(({ meeting }) => String(meeting.id) === draft.fields.meetingId);
+                const memberName = note?.member.name ?? meeting?.member.name
+                  ?? ms.find(({ id }) => String(id) === draft.fields.memberId)?.name;
+                return (
+                  <a className="mini-record draft-list-row" key={draft.id} href={`/?view=notes&draft=${draft.id}${draft.fields.id ? "" : "#record-create"}`}>
+                    <div className="grow">
+                      <strong>{memberName || "相手未選択"} · {draft.fields.id ? "記録の編集" : "新しい記録"}</strong>
+                      <span>更新 {new Intl.DateTimeFormat("ja-JP", {
+                        month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo",
+                      }).format(new Date(draft.updatedAt))}</span>
+                    </div>
+                    <span>続きを書く</span>
+                  </a>
+                );
+              }) : <p>下書きはまだありません。</p>}
             </section>
           )}
 
@@ -1698,48 +1736,50 @@ export default async function Home({
                     label="1on1記録をまとめてコピー"
                     emptyLabel="コピーできる1on1記録がありません"
                   />
-                  {!sourceMeeting && p.newNote !== "1" && (
-                    <FormBox label="記録を作成" action="/api/meeting-notes">
+                  {!standaloneNoteForm && (
+                    <FormBox label="記録を作成" action="/api/meeting-notes" noteDraft={draftOptions("new", defaultNewDraft)}>
                       {noteFields()}
                     </FormBox>
                   )}
                 </div>
               </Intro>
-              {(sourceMeeting || p.newNote === "1") && (
-                <NativeSubmitForm action="/api/meeting-notes" className="panel note-create-form" id="record-create">
+              {standaloneNoteForm && (
+                <NativeSubmitForm action="/api/meeting-notes" className="panel note-create-form" id="record-create"
+                  noteDraft={draftOptions(sourceMeeting ? `meeting-${sourceMeeting.meeting.id}` : "new", activeNewNote, p.freshDraft === "1")}
+                >
                   <h3>面談記録を書く</h3>
                   {noteFields()}
                   <SubmitFeedback>保存する</SubmitFeedback>
                 </NativeSubmitForm>
               )}
-              <section className="timeline">
+              <section className="note-records">
                 {displayedNotes.length ? (
                   displayedNotes.map(({ note, member }) => (
-                    <article key={note.id}>
-                      <div className="timeline-date">
-                        <strong>{fmt(note.heldAt)}</strong>
-                        <span />
-                      </div>
-                      <div className="panel note-card">
-                        <div className="panel-head">
+                    <details key={note.id} className="panel note-card" open={note.id === selectedNote?.note.id}>
+                        <summary className="note-card-summary">
+                          <time dateTime={note.heldAt}>{fmt(note.heldAt)}</time>
                           <div>
-                            <h3>
-                              <a href={`/?view=profiles&member=${member.id}`}>
-                                {member.name}
-                              </a>
-                            </h3>
+                            <strong>{member.name}</strong>
                             <p>記録者：{note.recorder || "未設定"}</p>
                           </div>
-                          {p.saved === "note" && note.id === selectedNote?.note.id ? (
+                          {p.saved === "note" && note.id === selectedNote?.note.id && (
                             <span role="status"><Badge tone="mint">保存しました</Badge></span>
-                          ) : (
-                            <Badge tone="blue">1on1記録</Badge>
                           )}
-                        </div>
-                        <h4>最近の状況</h4>
-                        <p className="preline">{note.recentState}</p>
-                        <h4>話した内容</h4>
-                        <p className="preline">{note.topics}</p>
+                          <ChevronRight size={18} className="note-card-chevron" aria-hidden="true" />
+                        </summary>
+                        <div className="note-card-body">
+                        {note.recentState && (
+                          <>
+                            <h4>最近の状況</h4>
+                            <p className="preline">{note.recentState}</p>
+                          </>
+                        )}
+                        {note.topics && (
+                          <>
+                            <h4>話した内容</h4>
+                            <p className="preline">{note.topics}</p>
+                          </>
+                        )}
                         {note.concerns && (
                           <>
                             <h4>課題・悩み</h4>
@@ -1786,16 +1826,21 @@ export default async function Home({
                             外部議事録を開く
                           </a>
                         )}
-                        <details className="inline-edit">
+                        <a className="text-link" href={`/?view=profiles&member=${member.id}`}>個人カルテを開く</a>
+                        <details className="inline-edit" open={resumedDraft?.fields.id === String(note.id)}>
                           <summary>記録を編集</summary>
-                          <NativeSubmitForm action="/api/meeting-notes">
+                          <NativeSubmitForm action="/api/meeting-notes" noteDraft={draftOptions(
+                            `edit-${note.id}`,
+                            resumedDraft?.fields.id === String(note.id) ? resumedDraft
+                              : drafts.find(({ fields }) => fields.id === String(note.id)),
+                          )}>
                             <input type="hidden" name="id" value={note.id} />
                             {noteFields(note)}
                             <SubmitFeedback pendingLabel="更新中…">更新する</SubmitFeedback>
                           </NativeSubmitForm>
                         </details>
-                      </div>
-                    </article>
+                        </div>
+                    </details>
                   ))
                 ) : (
                   <Empty text="面談記録はまだありません。" />
