@@ -1,4 +1,4 @@
-import { createNexusSession, isAcceptedOperatorName, isAcceptedPassword, safeReturnTo } from "@/lib/nexus-auth";
+import { safeReturnTo, signInNexus } from "@/lib/nexus-auth";
 
 export async function POST(request: Request) {
   const form = await request.formData();
@@ -7,10 +7,9 @@ export async function POST(request: Request) {
   const password = String(form.get("password") ?? "");
   const origin = new URL(request.url).origin;
 
-  if (!isAcceptedOperatorName(name) || !isAcceptedPassword(password)) {
+  if (!(await signInNexus(name, password))) {
     return Response.redirect(new URL(`/login?error=1&returnTo=${encodeURIComponent(returnTo)}`, origin), 303);
   }
 
-  await createNexusSession(name);
   return Response.redirect(new URL(returnTo, origin), 303);
 }

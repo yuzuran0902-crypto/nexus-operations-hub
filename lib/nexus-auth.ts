@@ -1,13 +1,32 @@
 import { env } from "cloudflare:workers";
+import { asc, eq, or } from "drizzle-orm";
 import { cookies } from "next/headers";
+import { getDb } from "@/db";
+import { members } from "@/db/schema";
 
 const COOKIE_NAME = "nexus_session";
 const FIRST_PARTY_COOKIE_NAME = "nexus_session_first_party";
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 
-export const NEXUS_OPERATOR_NAMES = [
-  "奥歯", "血反吐", "ハム", "おべんじょ", "カタナ", "ティーバー", "ぼるで", "あかね", "ハスラー", "おじさんず",
-] as const;
+const STANDALONE_OPERATOR_NAME = "おじさんず";
+
+export async function getNexusOperatorNames() {
+  const rows = await getDb()
+    .select({ name: members.name, category: members.category, status: members.status })
+    .from(members)
+    .where(or(eq(members.category, "準運営"), eq(members.name, STANDALONE_OPERATOR_NAME)))
+    .orderBy(asc(members.id));
+  const names = new Set(
+    rows
+      .filter((member) => member.category === "準運営" && member.status !== "活動終了")
+      .map((member) => member.name),
+  );
+  // プロフィールを持たない既存のログイン名。登録された場合は区分と活動状態に従う。
+  if (!rows.some((member) => member.name === STANDALONE_OPERATOR_NAME)) {
+    names.add(STANDALONE_OPERATOR_NAME);
+  }
+  return [...names];
+}
 
 function requiredSessionSecret() {
   if (!env.NEXUS_SESSION_SECRET) throw new Error("ログイン用の秘密鍵が未設定です");
@@ -40,7 +59,7 @@ function constantTimeEqual(left: string, right: string) {
   return difference === 0;
 }
 
-export function isAcceptedPassword(input: string) {
+function isAcceptedPassword(input: string) {
   const candidate = normalizePassword(input);
   const accepted = [env.NEXUS_LOGIN_PASSWORD, env.NEXUS_LOGIN_PASSWORD_ALT]
     .filter((password): password is string => Boolean(password))
@@ -65,12 +84,8 @@ function decodeName(value: string) {
   }
 }
 
-export function isAcceptedOperatorName(name: string): name is typeof NEXUS_OPERATOR_NAMES[number] {
-  return NEXUS_OPERATOR_NAMES.includes(name as typeof NEXUS_OPERATOR_NAMES[number]);
-}
-
-export async function createNexusSession(name: string) {
-  if (!isAcceptedOperatorName(name)) throw new Error("準運営の名前を確認できませんでした");
+export async function signInNexus(name: string, password: string) {
+  if (!isAcceptedPassword(password) || !(await getNexusOperatorNames()).includes(name)) return false;
   const expires = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
   const payload = `${expires}.${encodeName(name)}`;
   const token = `${payload}.${await signature(payload)}`;
@@ -90,6 +105,7 @@ export async function createNexusSession(name: string) {
     path: "/",
     maxAge: SESSION_SECONDS,
   });
+  return true;
 }
 
 export async function getNexusSessionName() {
@@ -101,7 +117,7 @@ export async function getNexusSessionName() {
   const payload = `${expires}.${encodedName}`;
   if (!constantTimeEqual(tokenSignature, await signature(payload))) return null;
   const name = decodeName(encodedName);
-  return name && isAcceptedOperatorName(name) ? name : null;
+  return name && (await getNexusOperatorNames()).includes(name) ? name : null;
 }
 
 export async function hasNexusSession() {

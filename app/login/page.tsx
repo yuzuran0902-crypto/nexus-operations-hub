@@ -1,4 +1,4 @@
-import { hasNexusSession, NEXUS_OPERATOR_NAMES, safeReturnTo } from "@/lib/nexus-auth";
+import { getNexusOperatorNames, hasNexusSession, safeReturnTo } from "@/lib/nexus-auth";
 import { redirect } from "next/navigation";
 import "./style.css";
 
@@ -8,6 +8,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const returnTo = safeReturnTo(params.returnTo ?? "/");
   if (await hasNexusSession()) redirect(returnTo);
+  const names = await getNexusOperatorNames();
 
   return <main className="login-page">
     <section className="login-card">
@@ -21,7 +22,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <label htmlFor="name">名前</label>
         <select id="name" name="name" required defaultValue="">
           <option value="" disabled>自分の名前を選択</option>
-          {NEXUS_OPERATOR_NAMES.map((name) => <option key={name} value={name}>{name}</option>)}
+          {names.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
         <label htmlFor="password">合言葉</label>
         <input id="password" name="password" type="text" lang="ja" inputMode="text" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="カタカナで入力" required autoFocus/>
