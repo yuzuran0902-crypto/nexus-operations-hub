@@ -136,9 +136,20 @@ type GroupedAction = {
   resultImageUrl: string;
   legacyGroups?: { title: string; ids: number[] }[];
 };
-function groupActionRows(rows: ActionRow[]) {
+const naStatuses = ["未着手", "未対応", "対応中", "完了", "保留", "1on1設定"];
+const mixedNaStatus = "状況混在";
+
+function naStatusTone(status: string) {
+  if (status === "完了") return "mint";
+  if (status === "対応中") return "blue";
+  if (status === "保留" || status === mixedNaStatus) return "amber";
+  return "slate";
+}
+
+function groupActionRows(rows: ActionRow[], openOnly = false) {
   const grouped = new Map<string, GroupedAction>();
   const legacyClusters = new Map<string, ActionRow[]>();
+  const include = ({ action }: ActionRow) => !openOnly || action.status !== "完了";
 
   const addRow = (
     row: ActionRow,
@@ -146,6 +157,7 @@ function groupActionRows(rows: ActionRow[]) {
     title: string,
     details: string,
   ) => {
+    if (!include(row)) return;
     const { action, member } = row;
     const item = grouped.get(key) ?? {
       key,
@@ -164,6 +176,7 @@ function groupActionRows(rows: ActionRow[]) {
     if (!item.members.includes(member.name)) item.members.push(member.name);
     if (!item.assignees.includes(action.assigneeName))
       item.assignees.push(action.assigneeName);
+    if (item.status !== action.status) item.status = mixedNaStatus;
     if (action.resultText || action.resultUrl || action.resultImageUrl) {
       item.resultText = action.resultText;
       item.resultUrl = action.resultUrl;
@@ -211,7 +224,7 @@ function groupActionRows(rows: ActionRow[]) {
       const item = grouped.get(key);
       if (item)
         item.legacyGroups = [
-          { title: titles[0], ids: cluster.map((row) => row.action.id) },
+          { title: titles[0], ids: cluster.filter(include).map((row) => row.action.id) },
         ];
       continue;
     }
@@ -225,7 +238,7 @@ function groupActionRows(rows: ActionRow[]) {
         memberRows.forEach((row, rowIndex) => {
           if (rowIndex % titles.length === titleIndex) {
             addRow(row, `${clusterKey}|${titleIndex}`, title, "");
-            legacyGroups[titleIndex].ids.push(row.action.id);
+            if (include(row)) legacyGroups[titleIndex].ids.push(row.action.id);
           }
         });
       }
@@ -266,7 +279,9 @@ function splitActionsForOperator(
         ids: memberRows.map(({ action }) => action.id),
         members: [member.name],
         assignees: [operatorName],
-        status: resultSource.status,
+        status: memberRows.every(({ action }) => action.status === memberRows[0].action.status)
+          ? memberRows[0].action.status
+          : mixedNaStatus,
         resultText: resultSource.resultText,
         resultUrl: resultSource.resultUrl,
         resultImageUrl: resultSource.resultImageUrl,
@@ -893,20 +908,14 @@ export default async function Home({
   const weeklyMeetings = upcomingMeetings.filter(
     (x) => x.meeting.scheduledAt.slice(0, 10) <= weekEndKey,
   );
-  const groupedAllActions = groupActionRows(ats),
-    groupedMineActions = splitActionsForOperator(
-      groupedAllActions,
+  const groupedOpenActions = groupActionRows(ats, true),
+    groupedOpenMineActions = splitActionsForOperator(
+      groupedOpenActions,
       ats,
       user.displayName,
     ),
     shownActions =
-      actionScope === "mine" ? groupedMineActions : groupedAllActions,
-    groupedOpenActions = groupedAllActions.filter(
-      (item) => item.status !== "完了",
-    ),
-    groupedOpenMineActions = groupedMineActions.filter(
-      (item) => item.status !== "完了",
-    ),
+      actionScope === "mine" ? groupedOpenMineActions : groupedOpenActions,
     groupedDashboardActions =
       dashboardScope === "mine"
         ? groupedOpenMineActions
@@ -915,7 +924,7 @@ export default async function Home({
     selectedProject = ps.find((x) => x.project.id === Number(p.project)),
     selectedAction =
       shownActions.find((item) => item.key === p.na) ??
-      groupedAllActions.find((item) => item.key === p.na);
+      groupedOpenActions.find((item) => item.key === p.na);
   const drafts = ["profile", "notes", "dashboard"].includes(view)
     ? await db.select({
       id: meetingNoteDrafts.id,
@@ -952,18 +961,16 @@ export default async function Home({
     ? [selectedNote, ...nts.filter(({ note }) => note.id !== selectedNote.note.id)]
     : nts;
   const meetingNotesCopyText = formatMeetingNotesForDiscord(nts);
-  const naCopyItems = shownActions.flatMap((item) =>
-    item.members.length === 1
-      ? [
-          {
-            key: item.key,
-            member: item.members[0],
-            title: item.title,
-            text: formatNaResultBlock(item),
-          },
-        ]
-      : [],
-  );
+  // 完了後も「成果を複数コピー」から保存済みの成果を取り出せる。
+  const copySource = view === "actions" && actionScope === "mine"
+    ? splitActionsForOperator(groupActionRows(ats), ats, user.displayName)
+    : [];
+  const naCopyItems = copySource.flatMap((item) => {
+    const text = formatNaResultBlock(item);
+    return item.members.length === 1 && text
+      ? [{ key: item.key, member: item.members[0], title: item.title, text }]
+      : [];
+  });
   const memberSelect = (name = "memberId", selected?: number) => (
     <label className="field">
       <span>対象メンバー</span>
@@ -1452,6 +1459,7 @@ export default async function Home({
                       title={item.title}
                       sub={`対象 ${compactNames(item.members)} · 担当 ${compactNames(item.assignees)} · 期限 ${fmt(item.dueAt)}`}
                       badge={item.status}
+                      tone={naStatusTone(item.status)}
                       href={`/?view=actions&scope=${dashboardScope}&na=${encodeURIComponent(item.key)}`}
                     />
                   ))}
@@ -1873,9 +1881,7 @@ export default async function Home({
                       {compactNames(selectedAction.assignees)}
                     </p>
                   </div>
-                  <Badge
-                    tone={selectedAction.status === "完了" ? "mint" : "blue"}
-                  >
+                  <Badge tone={naStatusTone(selectedAction.status)}>
                     {selectedAction.status}
                   </Badge>
                 </div>
@@ -1929,19 +1935,15 @@ export default async function Home({
                       defaultValue={selectedAction.dueAt ?? ""}
                     />
                   </div>
-                  <Select
-                    label="対応状況"
-                    name="status"
-                    values={[
-                      "未着手",
-                      "未対応",
-                      "対応中",
-                      "完了",
-                      "保留",
-                      "1on1設定",
-                    ]}
-                    defaultValue={selectedAction.status}
-                  />
+                  <label className="field">
+                    <span>対応状況</span>
+                    <select name="status" defaultValue={selectedAction.status === mixedNaStatus ? "" : selectedAction.status}>
+                      {selectedAction.status === mixedNaStatus && (
+                        <option value="">状況混在（各自の状況を維持）</option>
+                      )}
+                      {naStatuses.map((status) => <option key={status}>{status}</option>)}
+                    </select>
+                  </label>
                   <p className="field-help">
                     「1on1設定」で保存すると、このNAは日程未確定の1on1へ移動します。
                   </p>
@@ -1987,7 +1989,7 @@ export default async function Home({
                     confirmMessage={
                       actionScope === "mine"
                         ? `このNAを${selectedAction.members[0]}から削除しますか？`
-                        : "このNAを削除しますか？対象研修生全員から削除されます。"
+                        : "このNAを表示中の対象研修生から削除しますか？"
                     }
                   >
                     <Trash2 size={17} />
@@ -2037,10 +2039,13 @@ export default async function Home({
                     const resultText = formatNaResultBlock(item);
                     return (
                       <article className="table-row na-list-row" key={item.key}>
-                        <a className="na-row-main grow" href={editHref}>
-                          <strong>{item.title}</strong>
-                          <span>{`対象 ${compactNames(item.members)} · 担当 ${compactNames(item.assignees)} · 期限 ${fmt(item.dueAt)}${resultText ? " · 成果あり" : ""}`}</span>
-                        </a>
+                        <div className="na-row-main grow">
+                          <div className="na-row-title">
+                            <Badge tone={naStatusTone(item.status)}>{item.status}</Badge>
+                            <a href={editHref}><strong>{item.title}</strong></a>
+                          </div>
+                          <span className="na-row-meta">{`対象 ${compactNames(item.members)} · 担当 ${compactNames(item.assignees)} · 期限 ${fmt(item.dueAt)}${resultText ? " · 成果あり" : ""}`}</span>
+                        </div>
                         <NativeSubmitForm className="na-status-form" action="/api/save?op=updateNaStatus">
                           <input
                             type="hidden"
@@ -2049,17 +2054,12 @@ export default async function Home({
                           />
                           <select
                             name="status"
-                            defaultValue={item.status}
+                            defaultValue={item.status === mixedNaStatus ? "" : item.status}
+                            required
                             aria-label={`${item.title}の対応状況`}
                           >
-                            {[
-                              "未着手",
-                              "未対応",
-                              "対応中",
-                              "完了",
-                              "保留",
-                              "1on1設定",
-                            ].map((status) => (
+                            {item.status === mixedNaStatus && <option value="" disabled>状況を選択</option>}
+                            {naStatuses.map((status) => (
                               <option key={status}>{status}</option>
                             ))}
                           </select>
@@ -2099,7 +2099,7 @@ export default async function Home({
                               confirmMessage={
                                 actionScope === "mine"
                                   ? `${item.members[0]}の「${item.title}」を削除しますか？`
-                                  : `「${item.title}」を対象研修生全員から削除しますか？`
+                                  : `「${item.title}」を表示中の対象研修生から削除しますか？`
                               }
                             >
                               <Trash2 size={16} />
@@ -2111,7 +2111,7 @@ export default async function Home({
                     );
                   })
                 ) : (
-                  <Empty text="NAはまだありません。" />
+                  <Empty text="未完了のNAはありません。" />
                 )}
               </section>
             </>

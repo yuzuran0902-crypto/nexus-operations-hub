@@ -859,12 +859,27 @@ button svg {
   min-width: 220px;
 }
 
-.na-row-main strong,
-.na-row-main span {
-  display: block;
+.na-row-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 9px;
 }
 
-.na-row-main span {
+.na-row-title a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.na-row-title .badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin: 0;
+  font-size: 13px;
+}
+
+.na-row-main .na-row-meta {
+  display: block;
   margin-top: 4px;
   color: var(--muted);
   font-size: 12px;
@@ -1142,7 +1157,8 @@ button svg {
   }
 
   .na-row-main {
-    flex-basis: calc(100% - 75px);
+    flex-basis: 100%;
+    min-width: 0;
   }
 
   .na-status-form {

@@ -291,7 +291,7 @@ export async function updateNa(form: FormData) {
   const title = value(form, "title");
   if (!ids.length || !title) throw new Error("NAとタスク名を確認してください");
   const details = value(form, "details");
-  const status = value(form, "status") || "未着手";
+  const status = value(form, "status");
   if (status === "1on1設定") {
     await moveNaToUnscheduledOneOnOne(ids, {
       title,
@@ -319,7 +319,7 @@ export async function updateNa(form: FormData) {
       content: details || title,
       assigneeName: value(form, "assigneeName") || "未割当",
       dueAt: value(form, "dueAt") || null,
-      status,
+      ...(status ? { status } : {}),
       resultText: value(form, "resultText"),
       resultUrl: value(form, "resultUrl"),
       resultImageUrl,
