@@ -18,6 +18,7 @@ import {
 } from "@/lib/google-calendar";
 import { requireNexusSession } from "@/lib/nexus-auth";
 import { syncMeeting } from "@/lib/meeting-scheduling";
+import { GoogleCalendarError } from "@/lib/google-calendar-errors";
 
 const value = (form: FormData, key: string) =>
   String(form.get(key) ?? "").trim();
@@ -479,8 +480,8 @@ export async function addProject(form: FormData) {
   if (form.get("syncToGoogle") === "on" && value(form, "targetAt"))
     try {
       await syncProject(created.id);
-    } catch {
-      return "sync-error";
+    } catch (error) {
+      return error instanceof GoogleCalendarError ? error.problem : "sync-error";
     }
 }
 

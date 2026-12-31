@@ -3,6 +3,7 @@
 import { createContext, useRef, useState, type ComponentProps } from "react";
 import type { NoteDraftOptions } from "@/lib/meeting-note-drafts";
 import { useNoteDraft } from "@/components/use-note-draft";
+import { googleConnectionSettings } from "@/lib/google-calendar-errors";
 
 export const SavePendingContext = createContext(false);
 
@@ -15,6 +16,7 @@ export function NativeSubmitForm({
   const submitting = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [reconnectGoogle, setReconnectGoogle] = useState(false);
   const draft = useNoteDraft(noteDraft);
 
   return (
@@ -29,6 +31,7 @@ export function NativeSubmitForm({
         if (submitting.current) return;
         submitting.current = true;
         setError("");
+        setReconnectGoogle(false);
         setPending(true);
         const form = event.currentTarget;
         const submissionInput = form.elements.namedItem("submissionId");
@@ -51,13 +54,14 @@ export function NativeSubmitForm({
             headers: { Accept: "application/json" },
             credentials: "same-origin",
           });
-          const result = await response.json<{ location?: string; error?: string }>();
+          const result = await response.json<{ location?: string; error?: string; reconnectGoogle?: boolean }>();
           if (response.ok && typeof result.location === "string") {
             draft.complete();
             window.location.assign(result.location);
             return;
           }
           setError(result.error || "保存できませんでした。もう一度お試しください。");
+          setReconnectGoogle(result.reconnectGoogle === true);
         } catch {
           setError("保存結果を確認できませんでした。通信状態と一覧を確認してください。");
         }
@@ -67,7 +71,10 @@ export function NativeSubmitForm({
     >
       {noteDraft && <p className="note-draft-status" role="status">{draft.status || "入力内容は下書きに自動保存されます"}</p>}
       <SavePendingContext.Provider value={pending}>{children}</SavePendingContext.Provider>
-      {error && <p className="save-form-error" role="alert">{error}</p>}
+      {error && <p className="save-form-error" role="alert">
+        {error}
+        {reconnectGoogle && <><br /><a className="text-link" href={googleConnectionSettings}>外部連携を開く</a></>}
+      </p>}
     </form>
   );
 }

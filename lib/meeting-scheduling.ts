@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { meetings, members } from "@/db/schema";
 import { createGoogleCalendarEvent, updateGoogleCalendarEvent } from "@/lib/google-calendar";
+import { GoogleCalendarError } from "@/lib/google-calendar-errors";
 import { requireNexusSession } from "@/lib/nexus-auth";
 
 const value = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
@@ -31,12 +32,15 @@ export async function createMeeting(form: FormData) {
   if (form.get("syncToGoogle") === "on") {
     try {
       await syncMeeting(created.id);
-    } catch {
-      return { id: created.id, syncFailed: true };
+    } catch (error) {
+      return {
+        id: created.id,
+        syncWarning: error instanceof GoogleCalendarError ? error.problem : "sync-error",
+      };
     }
   }
 
-  return { id: created.id, syncFailed: false };
+  return { id: created.id };
 }
 
 export async function syncMeeting(id: number) {

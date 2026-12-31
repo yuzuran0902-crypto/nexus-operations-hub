@@ -46,6 +46,8 @@ import { CopyTextButton } from "@/components/copy-text-button";
 import { NaCopySelector } from "@/components/na-copy-selector";
 import { NaDestinationFields } from "@/components/na-destination-fields";
 import { isNoteDraftId, type NoteDraftOptions } from "@/lib/meeting-note-drafts";
+import { checkGoogleCalendarConnection } from "@/lib/google-calendar";
+import { googleCalendarMessage } from "@/lib/google-calendar-errors";
 
 export const dynamic = "force-dynamic";
 const labels: Record<string, string> = {
@@ -770,9 +772,12 @@ export default async function Home({
         .from(projectMembers)
         .innerJoin(members, eq(projectMembers.memberId, members.id)),
       db.select().from(settings),
-      db.select().from(googleConnections).limit(1),
+      db.select({ id: googleConnections.id }).from(googleConnections).where(eq(googleConnections.id, 1)).limit(1),
     ]);
   const googleConnected = googleConnection.length > 0;
+  const googleProblem = view === "settings" && p.tab === "connections" && googleConnected
+    ? await checkGoogleCalendarConnection()
+    : null;
   const staleDays = config[0]?.staleDays ?? 30;
   const q = typeof p.q === "string" ? p.q.trim().toLowerCase() : "",
     activity = typeof p.activity === "string" ? p.activity : "",
@@ -1204,7 +1209,7 @@ export default async function Home({
           </div>
         </header>
         <div className="content">
-          {p.saved === "meeting" && p.syncWarning !== "1" && <SaveResultBanner kind="success" />}
+          {p.saved === "meeting" && !p.syncWarning && <SaveResultBanner kind="success" />}
           {p.saveError === "meeting" && <SaveResultBanner kind="error" />}
           {p.saved === "na" && (
             <SaveResultBanner kind="success" itemLabel="NA" />
@@ -1215,14 +1220,14 @@ export default async function Home({
           {p.saveError === "note" && (
             <SaveResultBanner kind="error" itemLabel="面談記録" />
           )}
-          {p.saved === "change" && p.syncWarning !== "1" && (
+          {p.saved === "change" && !p.syncWarning && (
             <SaveResultBanner kind="success" itemLabel="変更" />
           )}
           {p.saveError === "change" && (
-            <SaveResultBanner kind="error" itemLabel="変更" />
+            <SaveResultBanner kind="error" itemLabel="変更" reconnectGoogle={p.googleReconnect === "1"} />
           )}
-          {p.syncWarning === "1" && (
-            <SaveResultBanner kind="warning" />
+          {(p.syncWarning === "1" || p.syncWarning === "reconnect") && (
+            <SaveResultBanner kind="warning" reconnectGoogle={p.syncWarning === "reconnect"} />
           )}
 
           {view === "profile" && operatorProfile && (
@@ -2339,7 +2344,7 @@ export default async function Home({
               {settingsTab === "connections" && (
                 <>
                   <section className="connection-notice">
-                    {p.google === "connected" && (
+                    {p.google === "connected" && !googleProblem && (
                       <p className="success">
                         Googleカレンダーに接続しました。
                       </p>
@@ -2361,10 +2366,11 @@ export default async function Home({
                       <p>
                         NEXUS専用Googleアカウントの予定だけを扱います。GmailやDriveにはアクセスしません。
                       </p>
-                      <Badge tone={googleConnected ? "mint" : "slate"}>
-                        {googleConnected ? "接続済み" : "未接続"}
+                      <Badge tone={googleProblem ? "red" : googleConnected ? "mint" : "slate"}>
+                        {googleProblem === "reconnect" ? "再接続が必要" : googleProblem ? "接続エラー" : googleConnected ? "接続済み" : "未接続"}
                       </Badge>
-                      <a className="connection-button" href="/api/google/start">
+                      {googleProblem && <p role="alert">{googleCalendarMessage(googleProblem)}</p>}
+                      <a className="connection-button" href="/api/google/start" target="_top">
                         {googleConnected
                           ? "Googleアカウントを再接続"
                           : "Googleカレンダーを接続"}

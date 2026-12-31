@@ -5,6 +5,7 @@ import {
   updateOwnOperatorProfile, updateProject, updateSettings,
 } from "../../actions";
 import { saveResponse } from "@/lib/save-response";
+import { GoogleCalendarError } from "@/lib/google-calendar-errors";
 
 const operations = new Map<string, (form: FormData) => Promise<void | string>>([
   ["addMember", addMember],
@@ -35,6 +36,10 @@ export async function POST(request: Request) {
     const message = await save(await request.formData());
     return result.success(undefined, message || undefined);
   } catch (error) {
+    if (error instanceof GoogleCalendarError) {
+      console.warn("NEXUS Google Calendar", operation, error.problem);
+      return result.failure(error.message, 502, error.problem === "reconnect");
+    }
     const message = error instanceof Error ? error.message : "";
     if (message === "ログインが必要です") {
       return result.failure("ログインの有効期限が切れました。別のタブでログインしてから、もう一度お試しください。", 401);

@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { googleConnections } from "@/db/schema";
+import { GoogleCalendarError, type GoogleCalendarProblem } from "@/lib/google-calendar-errors";
 
 const GOOGLE_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 const DEFAULT_REDIRECT_URI = "https://nexus-operations-hub.laborobo.chatgpt.site/api/google/callback";
@@ -23,7 +24,7 @@ type GoogleEventInput = {
 
 function required(name: "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET" | "GOOGLE_TOKEN_ENCRYPTION_KEY") {
   const result = env[name];
-  if (!result) throw new Error(`Google連携の環境変数 ${name} が未設定です`);
+  if (!result) throw new GoogleCalendarError("configuration");
   return result;
 }
 
@@ -93,15 +94,31 @@ export async function googleAuthorizationUrl() {
     redirect_uri: redirectUri(),
     response_type: "code",
     access_type: "offline",
-    prompt: "consent",
+    prompt: "select_account consent",
     scope: GOOGLE_SCOPE,
     state: await createOAuthState(),
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
 }
 
+async function googleFetch(url: string, options: RequestInit = {}) {
+  try {
+    return await fetch(url, { ...options, signal: AbortSignal.timeout(7000) });
+  } catch {
+    throw new GoogleCalendarError("unavailable");
+  }
+}
+
+function calendarProblem(status: number, existingEvent = false): GoogleCalendarProblem {
+  if (status === 401) return "reconnect";
+  if (status === 403) return "permission";
+  if (status === 429 || status >= 500) return "unavailable";
+  if (existingEvent && (status === 404 || status === 410)) return "missing-event";
+  return "event-error";
+}
+
 export async function connectGoogleAccount(code: string) {
-  const response = await fetch("https://oauth2.googleapis.com/token", {
+  const response = await googleFetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -112,8 +129,10 @@ export async function connectGoogleAccount(code: string) {
       grant_type: "authorization_code",
     }),
   });
-  const token = await response.json<{ refresh_token?: string; error_description?: string }>();
-  if (!response.ok || !token.refresh_token) throw new Error(token.error_description || "Googleから更新トークンを取得できませんでした");
+  const token = await response.json<{ refresh_token?: string; scope?: string }>().catch(() => null);
+  if (!response.ok) throw new GoogleCalendarError(response.status >= 500 || response.status === 429 ? "unavailable" : "configuration");
+  if (token?.scope && !token.scope.split(" ").includes(GOOGLE_SCOPE)) throw new GoogleCalendarError("permission");
+  if (!token?.refresh_token) throw new GoogleCalendarError("reconnect");
   const encrypted = await encryptToken(token.refresh_token);
   const now = new Date().toISOString();
   await getDb().insert(googleConnections).values({ id: 1, ...encrypted, connectedAt: now, updatedAt: now })
@@ -122,20 +141,43 @@ export async function connectGoogleAccount(code: string) {
 
 async function accessToken() {
   const connection = await getDb().select().from(googleConnections).where(eq(googleConnections.id, 1)).get();
-  if (!connection) throw new Error("Googleカレンダーが未接続です");
-  const response = await fetch("https://oauth2.googleapis.com/token", {
+  if (!connection) throw new GoogleCalendarError("reconnect");
+  const clientId = required("GOOGLE_CLIENT_ID");
+  const clientSecret = required("GOOGLE_CLIENT_SECRET");
+  const refreshToken = await decryptToken(connection.encryptedRefreshToken, connection.tokenIv).catch((error: unknown) => {
+    if (error instanceof GoogleCalendarError) throw error;
+    throw new GoogleCalendarError("reconnect");
+  });
+  const response = await googleFetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
-      client_id: required("GOOGLE_CLIENT_ID"),
-      client_secret: required("GOOGLE_CLIENT_SECRET"),
-      refresh_token: await decryptToken(connection.encryptedRefreshToken, connection.tokenIv),
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
       grant_type: "refresh_token",
     }),
   });
-  const token = await response.json<{ access_token?: string; error_description?: string }>();
-  if (!response.ok || !token.access_token) throw new Error(token.error_description || "Googleへの再認証が必要です");
+  const token = await response.json<{ access_token?: string; error?: string }>().catch(() => null);
+  if (!response.ok || !token?.access_token) {
+    if (token?.error === "invalid_grant") throw new GoogleCalendarError("reconnect");
+    if (token?.error === "invalid_client" || token?.error === "unauthorized_client") throw new GoogleCalendarError("configuration");
+    throw new GoogleCalendarError("unavailable");
+  }
   return token.access_token;
+}
+
+export async function checkGoogleCalendarConnection(): Promise<GoogleCalendarProblem | null> {
+  try {
+    const token = await accessToken();
+    const response = await googleFetch("https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=1&fields=kind", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    await response.body?.cancel();
+    return response.ok ? null : calendarProblem(response.status);
+  } catch (error) {
+    return error instanceof GoogleCalendarError ? error.problem : "unavailable";
+  }
 }
 
 function googleEventBody(input: GoogleEventInput, update = false) {
@@ -145,13 +187,15 @@ function googleEventBody(input: GoogleEventInput, update = false) {
     ...(input.colorId ? { colorId: input.colorId } : {}),
   };
   if (input.allDay) {
-    const start = new Date(`${input.start}T00:00:00+09:00`);
+    const start = new Date(`${input.start}T00:00:00Z`);
+    if (!Number.isFinite(start.getTime())) throw new GoogleCalendarError("event-error");
     const end = new Date(start);
-    end.setDate(end.getDate() + 1);
+    end.setUTCDate(end.getUTCDate() + 1);
     body.start = { date: input.start };
-    body.end = { date: end.toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" }) };
+    body.end = { date: end.toISOString().slice(0, 10) };
   } else {
-    const start = new Date(`${input.start}:00+09:00`);
+    const start = new Date(`${input.start}+09:00`);
+    if (!Number.isFinite(start.getTime())) throw new GoogleCalendarError("event-error");
     const end = new Date(start.getTime() + 60 * 60 * 1000);
     body.start = { dateTime: start.toISOString(), timeZone: "Asia/Tokyo" };
     body.end = { dateTime: end.toISOString(), timeZone: "Asia/Tokyo" };
@@ -167,36 +211,33 @@ function googleEventBody(input: GoogleEventInput, update = false) {
 export async function createGoogleCalendarEvent(input: GoogleEventInput): Promise<GoogleEventResult> {
   const body = googleEventBody(input);
   const params = new URLSearchParams({ conferenceDataVersion: input.createMeet ? "1" : "0", sendUpdates: "none" });
-  const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
+  const response = await googleFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const event = await response.json<GoogleEventResult & { error?: { message?: string } }>();
-  if (!response.ok) throw new Error(event.error?.message || "Googleカレンダーへの追加に失敗しました");
-  return event;
+  if (!response.ok) throw new GoogleCalendarError(calendarProblem(response.status));
+  return response.json<GoogleEventResult>();
 }
 
 export async function updateGoogleCalendarEvent(eventId: string, input: GoogleEventInput): Promise<GoogleEventResult> {
   const params = new URLSearchParams({ conferenceDataVersion: "1", sendUpdates: "none" });
-  const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?${params}`, {
+  const response = await googleFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?${params}`, {
     method: "PATCH",
     headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
     body: JSON.stringify(googleEventBody(input, true)),
   });
-  const event = await response.json<GoogleEventResult & { error?: { message?: string } }>();
-  if (!response.ok) throw new Error(event.error?.message || "Googleカレンダーの更新に失敗しました");
-  return event;
+  if (!response.ok) throw new GoogleCalendarError(calendarProblem(response.status, true));
+  return response.json<GoogleEventResult>();
 }
 
 export async function deleteGoogleCalendarEvent(eventId: string) {
   const params = new URLSearchParams({ sendUpdates: "none" });
-  const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?${params}`, {
+  const response = await googleFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?${params}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${await accessToken()}` },
   });
   if (!response.ok && response.status !== 404 && response.status !== 410) {
-    const error = await response.json<{ error?: { message?: string } }>().catch(() => null);
-    throw new Error(error?.error?.message || "Googleカレンダーの予定削除に失敗しました");
+    throw new GoogleCalendarError(calendarProblem(response.status, true));
   }
 }
